@@ -5,8 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\RiwayatSurat;
 use App\Models\TemplateSurat;
 use App\Services\ArsipSuratService;
-use App\Services\Export\DocxExportService;
-use App\Services\Export\PdfExportService;
 use App\Services\NomorSuratService;
 use App\Services\PegawaiService;
 use App\Services\PengaturanInstansiService;
@@ -16,9 +14,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class SuratController extends Controller
 {
@@ -28,9 +24,7 @@ class SuratController extends Controller
         private readonly PengaturanInstansiService $instansiService,
         private readonly NomorSuratService $nomorSuratService,
         private readonly SuratGeneratorService $generatorService,
-        private readonly ArsipSuratService $arsipService,
-        private readonly PdfExportService $pdfExportService,
-        private readonly DocxExportService $docxExportService
+        private readonly ArsipSuratService $arsipService
     ) {
     }
 
@@ -119,7 +113,7 @@ class SuratController extends Controller
         return response()->json($preview);
     }
 
-    public function store(Request $request, TemplateSurat $template): RedirectResponse|Response|BinaryFileResponse
+    public function store(Request $request, TemplateSurat $template): RedirectResponse
     {
         if (! $template->status_aktif && ! $request->user()->isAdmin()) {
             abort(404);
@@ -189,20 +183,20 @@ class SuratController extends Controller
 
         $aksi = $validated['aksi_export'] ?? 'simpan';
 
-        if ($aksi === 'pdf') {
-            return $this->pdfExportService->download($riwayat);
-        }
-
-        if ($aksi === 'docx') {
-            return $this->docxExportService->download($riwayat);
-        }
-
         if ($aksi === 'print') {
             return redirect()->route('arsip.print', $riwayat);
         }
 
+        $status = 'Surat berhasil diterbitkan dan disimpan ke arsip dengan nomor ' . $riwayat->nomor_surat . '.';
+        if ($aksi === 'pdf' || $aksi === 'docx') {
+            return redirect()
+                ->route('arsip.show', $riwayat)
+                ->with('unduh', $aksi)
+                ->with('status', $status . ' Unduhan ' . strtoupper($aksi) . ' dimulai otomatis.');
+        }
+
         return redirect()
             ->route('arsip.show', $riwayat)
-            ->with('status', 'Surat berhasil diterbitkan dan disimpan ke arsip dengan nomor ' . $riwayat->nomor_surat . '.');
+            ->with('status', $status);
     }
 }

@@ -89,7 +89,7 @@ class SuratGeneratorService
             $rawValue = $inputData[$key] ?? '';
 
             if ($type === 'pegawai_multi') {
-                $replacements['{{' . $key . '}}'] = $this->renderDaftarPegawaiTable(is_array($rawValue) ? $rawValue : []);
+                $replacements['{{' . $key . '}}'] = $this->renderDaftarPegawai(is_array($rawValue) ? $rawValue : [], $template->jenis_naskah);
                 continue;
             }
 
@@ -109,6 +109,29 @@ class SuratGeneratorService
         $safeTemplateHtml = $this->sanitizer->sanitize((string) $template->isi_template_html);
 
         return strtr($safeTemplateHtml, $replacements);
+    }
+
+    /** Contoh 6c dan 6f memakai daftar identitas; tabel dipakai jika pegawainya lebih dari tiga. */
+    private function renderDaftarPegawai(array $pegawaiList, ?string $jenisNaskah): string
+    {
+        if ($jenisNaskah !== 'penugasan' || $pegawaiList === [] || count($pegawaiList) > 3) {
+            return $this->renderDaftarPegawaiTable($pegawaiList);
+        }
+
+        $rows = '';
+        foreach (array_values($pegawaiList) as $index => $item) {
+            $identitas = ['Nama' => 'nama', 'NIP' => 'nip', 'Pangkat/Gol' => 'pangkat_golongan', 'Jabatan' => 'jabatan'];
+            foreach ($identitas as $label => $kunci) {
+                $rows .= '<tr>'
+                    . '<td style="width: 6%;">' . ($kunci === 'nama' ? ($index + 1) . '.' : '') . '</td>'
+                    . '<td style="width: 25%;">' . $label . '</td>'
+                    . '<td style="width: 4%;">:</td>'
+                    . '<td>' . e((string) ($item[$kunci] ?? '')) . '</td>'
+                    . '</tr>';
+            }
+        }
+
+        return '<table class="surat-bagian-table">' . $rows . '</table>';
     }
 
     public function renderDaftarPegawaiTable(array $pegawaiList): string

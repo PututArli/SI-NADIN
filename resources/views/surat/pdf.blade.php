@@ -8,54 +8,54 @@
             margin: 20mm 20mm 30mm 30mm;
         }
         body {
-            font-family: {{ $fontFamily ?? 'Helvetica, Arial, sans-serif' }};
+            font-family: {!! $fontFamily ?? 'Helvetica, Arial, sans-serif' !!};
             font-size: 12pt;
-            line-height: 1.4;
+            line-height: {{ str_contains($fontFamily ?? '', 'Bookman') ? '1.2' : '1.4' }};
             color: #000000;
             margin: 0;
             padding: 0;
         }
         .surat-kop-wrap {
-            border-bottom: 3px solid #000000;
+            border-bottom: 0.5pt solid #000000;
             padding-bottom: 6px;
             margin-bottom: 16px;
         }
-        .surat-kop-inner {
-            border-bottom: 1px solid #000000;
-            padding-bottom: 6px;
-            margin-bottom: 2px;
+        .surat-kop-tengah {
+            text-align: center;
+            margin-bottom: 16px;
+        }
+        .surat-kop-tengah .surat-kop-logo {
+            margin: 0 auto 8px auto;
+        }
+        .surat-kop-logo-kiri {
+            width: 90px;
         }
         .surat-kop-table {
             width: 100%;
             border-collapse: collapse;
         }
         .surat-kop-logo {
-            width: 66px;
+            width: 76px;
             height: auto;
             display: block;
             margin: 0 auto;
         }
         .surat-kop-title {
-            font-size: 13pt;
-            font-weight: bold;
+            font-size: 12pt;
+            font-weight: 400;
             text-transform: uppercase;
             margin: 0;
             line-height: 1.25;
         }
         .surat-kop-subtitle {
-            font-size: 14pt;
-            font-weight: bold;
+            font-size: 12pt;
+            font-weight: 700;
             text-transform: uppercase;
-            margin: 2px 0 0 0;
+            margin: 0;
             line-height: 1.25;
         }
         .surat-kop-address {
-            font-size: 9.5pt;
-            margin: 4px 0 0 0;
-            line-height: 1.25;
-        }
-        .surat-kop-contact {
-            font-size: 9pt;
+            font-size: 10pt;
             margin: 2px 0 0 0;
             line-height: 1.25;
         }
@@ -76,13 +76,12 @@
             page-break-after: avoid;
         }
         .surat-judul-utama {
-            font-size: 13pt;
-            font-weight: bold;
-            letter-spacing: 0.04em;
+            font-size: 12pt;
+            font-weight: 400;
             margin: 0;
         }
         .surat-judul-nomor {
-            font-size: 11.5pt;
+            font-size: 12pt;
             margin: 3px 0 0 0;
         }
         .surat-meta-table,
@@ -141,6 +140,20 @@
             max-width: 150px;
             max-height: 64px;
             display: block;
+        }
+        .surat-tembusan {
+            page-break-inside: avoid;
+            break-inside: avoid;
+            margin-top: 18px;
+            font-size: 11pt;
+        }
+        .surat-tembusan p {
+            margin: 0;
+        }
+        .surat-tembusan ol {
+            list-style-type: decimal;
+            margin: 0;
+            padding-left: 1.5em;
         }
         .surat-tte-box {
             margin: 8px 0 10px 0;

@@ -1,4 +1,8 @@
 import Alpine from 'alpinejs';
+import { kirimForm, paskanTinggiPanel, pasangNavigasi } from './navigasi';
+
+pasangNavigasi();
+Alpine.directive('panel-pratinjau', (el) => paskanTinggiPanel(el));
 
 const BULAN_ID = [
     '',
@@ -385,10 +389,6 @@ Alpine.data('suratGenerator', (config) => ({
             this.recalculateScale();
             this.bindObservers();
         });
-
-        window.addEventListener('pageshow', () => {
-            this.submitting = false;
-        });
     },
 
     handlePreviewWheel(event) {
@@ -557,9 +557,27 @@ Alpine.data('suratGenerator', (config) => ({
         return formatTanggalIndonesia(this.tanggalSurat) || '[Tanggal Surat]';
     },
 
+    get tembusanList() {
+        return String(this.formData.tembusan || '')
+            .split(/\r?\n/)
+            .map((baris) => baris.replace(/^\s*(tembusan\s*:|\d+[.)])\s*/i, '').trim())
+            .filter((baris) => baris !== '' && baris !== '-');
+    },
+
     renderPegawaiTableHtml(list) {
         if (!Array.isArray(list) || list.length === 0) {
             return '<p style="color:#52525B;"><em>[Pilih minimal satu pegawai pada formulir di sebelah kiri]</em></p>';
+        }
+        if (config.jenisNaskah === 'penugasan' && list.length <= 3) {
+            const identitas = [['Nama', 'nama'], ['NIP', 'nip'], ['Pangkat/Gol', 'pangkat_golongan'], ['Jabatan', 'jabatan']];
+            const baris = list.map((item, idx) => identitas.map(([label, kunci]) => `<tr>
+                <td style="width:6%;">${kunci === 'nama' ? `${idx + 1}.` : ''}</td>
+                <td style="width:25%;">${label}</td>
+                <td style="width:4%;">:</td>
+                <td>${escapeHtml(item[kunci])}</td>
+            </tr>`).join('')).join('');
+
+            return `<table class="surat-bagian-table">${baris}</table>`;
         }
         const rows = list.map((item, idx) => {
             const unit = item.unit_kerja ? `<br>${escapeHtml(item.unit_kerja)}` : '';
@@ -668,18 +686,17 @@ Alpine.data('suratGenerator', (config) => ({
             this.$refs.aksiExportInput.value = action;
         }
 
-        if (action === 'simpan' || action === 'print') {
-            this.submitting = true;
-        }
-
-        this.$nextTick(() => {
-            form.submit();
+        this.submitting = true;
+        this.$nextTick(async () => {
+            this.submitting = await kirimForm(form);
         });
     },
 }));
 
 Alpine.data('templateEditor', (config) => ({
     activeTab: config.initialTab || 'editor',
+    jenisNaskah: config.jenisNaskah || 'umum',
+    formatNomor: config.formatNomor || '',
     mode: 'visual',
     htmlContent: config.initialHtml || '',
     kodeSurat: config.kodeSurat || 'UM.01.01',
@@ -906,11 +923,32 @@ Alpine.data('templateEditor', (config) => ({
             .replace(/^_+|_+$/g, '');
     },
 
+    get fontNaskah() {
+        return this.jenisNaskah === 'pengaturan'
+            ? "'Bookman Old Style', Georgia, serif"
+            : (config.fontBawaan || 'Arial, Helvetica, sans-serif');
+    },
+
+    get tanggalContoh() {
+        return formatTanggalIndonesia(new Date().toISOString().slice(0, 10));
+    },
+
     get renderedPreviewHtml() {
         let html = this.htmlContent || '';
         const kodeWilayah = this.instansi.kode_wilayah || 'W.9';
         const kode = (this.kodeSurat || 'UM.01.01').toUpperCase();
-        const sampleNomor = `${kodeWilayah}-${kode}-001`;
+        const kini = new Date();
+        const romawi = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+        const bagianNomor = {
+            kode_wilayah: kodeWilayah,
+            kode_surat: kode,
+            nomor_urut: '1',
+            bulan_romawi: romawi[kini.getMonth()],
+            bulan_angka: String(kini.getMonth() + 1).padStart(2, '0'),
+            tahun: String(kini.getFullYear()),
+        };
+        const pola = this.formatNomor.trim() || config.formatNomorBawaan || '{{kode_wilayah}}-{{kode_surat}}-{{nomor_urut}}';
+        const sampleNomor = pola.replace(/\{\{(\w+)\}\}/g, (token, kunci) => bagianNomor[kunci] ?? token);
         const replacements = {
             '{{nomor_surat}}': escapeHtml(sampleNomor),
             '{{tanggal_surat}}': formatTanggalIndonesia(new Date().toISOString().slice(0, 10)),

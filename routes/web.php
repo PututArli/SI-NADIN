@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\TemplateSuratController;
 use App\Http\Controllers\ArsipSuratController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PedomanHukumController;
 use App\Http\Controllers\SuratController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +27,7 @@ Route::middleware(['auth', 'active.account', 'no.cache'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/pedoman-hukum', [PedomanHukumController::class, 'index'])->name('pedoman.index');
 
     Route::get('/surat/katalog', [SuratController::class, 'katalog'])->name('surat.katalog');
     Route::get('/surat/buat/{template}', [SuratController::class, 'create'])->name('surat.create');

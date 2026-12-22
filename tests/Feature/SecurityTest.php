@@ -121,7 +121,7 @@ class SecurityTest extends TestCase
     {
         $pegawaiUser = User::query()->where('role', 'pegawai')->firstOrFail();
         $adminUser = User::query()->where('role', 'admin')->firstOrFail();
-        $template = TemplateSurat::query()->where('kode_surat', 'KP.02.01')->firstOrFail();
+        $template = TemplateSurat::query()->where('nama_template', 'Surat Keterangan Aktif Bekerja')->firstOrFail();
 
         $this->actingAs($pegawaiUser)->post(route('surat.store', $template), [
             'tanggal_surat' => '2026-12-22',

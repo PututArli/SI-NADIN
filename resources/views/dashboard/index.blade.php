@@ -154,5 +154,20 @@
                 </div>
             @endif
         </section>
+
+        <section class="bg-white border border-neutral-200 rounded-xl px-6 py-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="min-w-0">
+                <p class="text-xs font-semibold text-[#1E3A5F]">Dasar Hukum &amp; Standar Tata Naskah Dinas</p>
+                <p class="text-sm text-[#111827] font-semibold mt-0.5">
+                    <x-tautan-regulasi kunci="permenkum-3-2025" />, <x-tautan-regulasi kunci="permenkum-16-2026" />, <x-tautan-regulasi kunci="permenkumham-5-2022" />, <x-tautan-regulasi kunci="perpres-155-2024" />, dan <x-tautan-regulasi kunci="uu-43-2009" />
+                </p>
+                <p class="text-xs text-[#52525B] mt-1">
+                    Kop surat, ruang tepi, dan pola nomor {{ $instansi->kode_wilayah ?: 'W.9' }} mengacu pada peraturan di atas.
+                </p>
+            </div>
+            <a href="{{ route('pedoman.index') }}" class="btn-secondary shrink-0">
+                Lihat Dasar Hukum
+            </a>
+        </section>
     </div>
 @endsection

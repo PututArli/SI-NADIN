@@ -31,6 +31,7 @@
             ['label' => 'Beranda', 'route' => 'dashboard', 'active' => request()->routeIs('dashboard')],
             ['label' => 'Buat Surat', 'route' => 'surat.katalog', 'active' => request()->routeIs('surat.*')],
             ['label' => 'Arsip', 'route' => 'arsip.index', 'active' => request()->routeIs('arsip.*')],
+            ['label' => 'Pedoman', 'route' => 'pedoman.index', 'active' => request()->routeIs('pedoman.*')],
         ];
         $navAdmin = [
             ['label' => 'Pegawai', 'route' => 'admin.pegawai.index', 'active' => request()->routeIs('admin.pegawai.*')],
@@ -249,7 +250,10 @@
     <footer class="border-t border-neutral-200 bg-white">
         <div class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4 text-xs text-[#52525B] flex flex-wrap items-center justify-between gap-2">
             <span>SI-NADIN | Kantor Wilayah Kementerian Hukum Lampung</span>
-            <span>Standar kertas A4 dan F4</span>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>Acuan: <x-tautan-regulasi kunci="permenkum-3-2025" /> dan <x-tautan-regulasi kunci="permenkum-16-2026" /></span>
+                <a href="{{ route('pedoman.index') }}" class="font-semibold text-[#1E3A5F] hover:underline">Dasar Hukum</a>
+            </div>
         </div>
     </footer>
 </body>

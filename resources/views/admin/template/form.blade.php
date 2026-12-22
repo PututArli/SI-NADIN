@@ -5,7 +5,7 @@
 @section('page_title', $isEdit ? $template->nama_template : 'Buat Template Surat Baru')
 
 @section('header_actions')
-    <a href="{{ route('admin.template.index') }}" class="btn-secondary">
+    <a href="{{ route('admin.template.index') }}" data-kembali class="btn-secondary">
         Kembali ke Daftar
     </a>
 @endsection
@@ -30,6 +30,7 @@
     @endphp
 
     <form
+        data-halaman-formulir
         method="POST"
         action="{{ $isEdit ? route('admin.template.update', $template) : route('admin.template.store') }}"
         x-data="templateEditor({
@@ -39,6 +40,10 @@
             systemPlaceholders: @js($systemPlaceholders),
             kodeSurat: @js(old('kode_surat', $template->kode_surat ?: 'UM.01.01')),
             ukuranKertas: @js(old('ukuran_kertas_override', $template->ukuran_kertas_override ?: $instansi->ukuran_kertas)),
+            jenisNaskah: @js(old('jenis_naskah', $template->jenis_naskah ?: 'umum')),
+            fontBawaan: @js($instansi->cssFontFamily()),
+            formatNomor: @js(old('format_nomor_override', $template->format_nomor_override) ?? ''),
+            formatNomorBawaan: @js($instansi->format_nomor_default),
             tampilkanKop: @js((bool) old('tampilkan_kop', $template->tampilkan_kop)),
             tampilkanTtd: @js((bool) old('tampilkan_ttd', $template->tampilkan_ttd)),
             instansi: @js($instansiPayload)
@@ -291,9 +296,10 @@
                                 required
                                 x-model="kodeSurat"
                                 value="{{ old('kode_surat', $template->kode_surat) }}"
-                                placeholder="Contoh: UM.01.01, KP.05.02"
+                                placeholder="Contoh: UM.01.01, KP.09.04"
                                 class="field-input font-mono uppercase"
                             >
+                            <p class="mt-1.5 text-xs text-[#52525B]">Beberapa template boleh memakai kode yang sama. Sumber: <x-tautan-regulasi kunci="permenkumham-5-2022" />.</p>
                         </div>
                         <div class="min-w-0">
                             <label for="kategori" class="field-label">Kategori</label>
@@ -317,9 +323,19 @@
                             type="text"
                             required
                             value="{{ old('nama_template', $template->nama_template) }}"
-                            placeholder="Contoh: Surat Perintah Tugas (SPT)"
+                            placeholder="Contoh: Surat Tugas"
                             class="field-input"
                         >
+                    </div>
+
+                    <div class="min-w-0">
+                        <label for="jenis_naskah" class="field-label">Bentuk Naskah</label>
+                        <select id="jenis_naskah" name="jenis_naskah" x-model="jenisNaskah" class="field-select">
+                            @foreach (\App\Support\BentukNaskah::pilihan() as $nilai => $label)
+                                <option value="{{ $nilai }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        <p class="mt-1.5 text-xs text-[#52525B]">Menentukan kop, kaki surat, dan huruf. Sumber: <x-tautan-regulasi kunci="permenkum-3-2025" />, Pasal 94 dan Lampiran.</p>
                     </div>
 
                     <div class="min-w-0">
@@ -332,7 +348,7 @@
                             <label for="format_nomor_override" class="field-label">Pola Nomor Khusus (Opsional)</label>
                             <input
                                 id="format_nomor_override"
-                                name="format_nomor_override"
+                                name="format_nomor_override" x-model="formatNomor"
                                 type="text"
                                 value="{{ old('format_nomor_override', $template->format_nomor_override) }}"
                                 placeholder="Ikuti pola bawaan instansi"
@@ -376,7 +392,7 @@
                 </div>
 
                 <div class="mt-6 pt-5 border-t border-neutral-200 flex items-center justify-end gap-2.5">
-                    <a href="{{ route('admin.template.index') }}" class="btn-secondary">Batal</a>
+                    <a href="{{ route('admin.template.index') }}" data-kembali class="btn-secondary">Batal</a>
                     <button type="submit" class="btn-primary">
                         {{ $isEdit ? 'Simpan Perubahan' : 'Simpan Template' }}
                     </button>
@@ -385,6 +401,7 @@
         </section>
 
         <section
+            x-panel-pratinjau
             class="lg:col-span-6 min-w-0 lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)] flex flex-col gap-3"
             @keydown.escape.window="closeFullscreen()"
         >
@@ -393,28 +410,7 @@
                     <h2 class="text-sm font-bold text-[#111827]">Pratinjau Langsung</h2>
                     <span class="text-xs font-mono text-[#52525B]" x-text="ukuranKertas"></span>
                 </div>
-                <div class="flex items-center gap-1.5">
-                    <div class="inline-flex items-center rounded-lg border border-neutral-300 bg-white p-0.5 text-xs font-semibold">
-                        <button type="button" @click="zoomOut()" aria-label="Perkecil pratinjau" class="min-h-[32px] w-7 rounded-md text-[#111827] hover:bg-neutral-100">&minus;</button>
-                        <span class="px-1.5 font-mono text-[#52525B] min-w-[44px] text-center" x-text="zoomPercent"></span>
-                        <button type="button" @click="zoomIn()" aria-label="Perbesar pratinjau" class="min-h-[32px] w-7 rounded-md text-[#111827] hover:bg-neutral-100">+</button>
-                    </div>
-                    <button
-                        type="button"
-                        @click="setZoom('fit')"
-                        :class="zoomMode === 'fit' ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]' : 'bg-white text-[#111827] border-neutral-300 hover:bg-neutral-100'"
-                        class="min-h-[36px] px-2.5 rounded-lg border text-xs font-semibold"
-                    >
-                        Pas
-                    </button>
-                    <button
-                        type="button"
-                        @click="openFullscreen()"
-                        class="min-h-[36px] px-2.5 rounded-lg border border-neutral-300 bg-white text-xs font-semibold text-[#111827] hover:bg-neutral-100"
-                    >
-                        Layar Penuh
-                    </button>
-                </div>
+                @include('surat.partials.alat-pratinjau')
             </div>
 
             <div
@@ -428,67 +424,9 @@
                         x-ref="paperSheet"
                         class="surat-sheet origin-top-left absolute top-0 left-0"
                         :class="ukuranKertas === 'F4' ? 'surat-sheet-f4' : 'surat-sheet-a4'"
-                        :style="`transform: scale(${previewScale}); font-family: {{ $instansi->cssFontFamily() }};`"
+                        :style="`transform: scale(${previewScale}); font-family: ${fontNaskah};`"
                     >
-                        <div class="surat-kop-wrap" x-show="tampilkanKop">
-                            <div class="surat-kop-inner">
-                                <table class="surat-kop-table">
-                                    <tr>
-                                        <td style="width: 80px; vertical-align: middle; text-align: center;">
-                                            @if ($instansi->logoUrl())
-                                                <img src="{{ $instansi->logoUrl() }}" alt="Logo Instansi" class="surat-kop-logo">
-                                            @else
-                                                <div class="surat-kop-monogram">LOGO</div>
-                                            @endif
-                                        </td>
-                                        <td style="text-align: center; vertical-align: middle; padding-left: 8px;">
-                                            <p class="surat-kop-title">{{ $instansi->nama_instansi }}</p>
-                                            @if ($instansi->sub_instansi)
-                                                <p class="surat-kop-subtitle">{{ $instansi->sub_instansi }}</p>
-                                            @endif
-                                            <p class="surat-kop-address">{{ $instansi->alamat }}</p>
-                                            @if ($instansi->kontak)
-                                                <p class="surat-kop-contact">{{ $instansi->kontak }}</p>
-                                            @endif
-                                        </td>
-                                    </tr>
-                                </table>
-                            </div>
-                        </div>
-
-                        <div class="surat-body" x-html="renderedPreviewHtml"></div>
-
-                        <div class="surat-ttd-block" x-show="tampilkanTtd">
-                            <div class="surat-ttd-single">
-                                <p style="margin: 0;">{{ $instansi->kota_instansi ?: 'Bandar Lampung' }}, {{ now()->translatedFormat('d F Y') }}</p>
-                                <p style="margin: 2px 0 0 0;">{{ $instansi->jabatan_penandatangan }},</p>
-                                @if (($instansi->mode_ttd ?: 'manual') === 'gambar' && $instansi->ttdUrl())
-                                    <div class="surat-ttd-img-wrap">
-                                        <img src="{{ $instansi->ttdUrl() }}" alt="Tanda tangan pejabat" width="140" height="62" class="surat-ttd-img">
-                                    </div>
-                                @elseif (($instansi->mode_ttd ?: 'manual') === 'elektronik')
-                                    <div class="surat-tte-box">
-                                        <div class="surat-tte-label">Ditandatangani secara elektronik</div>
-                                        <div class="surat-tte-meta">Kode: OTOMATIS-SAAT-ACC</div>
-                                    </div>
-                                @else
-                                    <div class="surat-ttd-space"></div>
-                                @endif
-                                <p style="margin: 0;">{{ $instansi->nama_penandatangan }}</p>
-                                @if ($instansi->nip_penandatangan)
-                                    <p style="margin: 2px 0 0 0;">NIP {{ $instansi->nip_penandatangan }}</p>
-                                @endif
-                            </div>
-                        </div>
-
-                        <div class="surat-doc-footer surat-doc-footer-content">
-                            @if (($instansi->mode_ttd ?: 'manual') === 'elektronik')
-                                <p>Dokumen ini telah ditandatangani secara elektronik menggunakan sertifikat elektronik yang diterbitkan oleh Balai Besar Sertifikasi Elektronik (BSrE), Badan Siber dan Sandi Negara (BSSN).</p>
-                                <p class="surat-doc-footer-meta">Sesuai UU ITE Nomor 11 Tahun 2008 Pasal 5 ayat (1) | Laman: lampung.kemenkum.go.id</p>
-                            @else
-                                <p style="text-align: center;">{{ $instansi->sub_instansi ?: $instansi->nama_instansi }} | {{ $instansi->alamat }} @if ($instansi->kontak) | {{ $instansi->kontak }} @endif</p>
-                            @endif
-                        </div>
+                        @include('surat.partials.pratinjau-template')
                     </div>
                 </div>
             </div>
@@ -513,65 +451,9 @@
                     <div
                         class="surat-sheet"
                         :class="ukuranKertas === 'F4' ? 'surat-sheet-f4' : 'surat-sheet-a4'"
-                        style="font-family: {{ $instansi->cssFontFamily() }};"
+                        :style="`font-family: ${fontNaskah};`"
                     >
-                        <div class="surat-kop-wrap" x-show="tampilkanKop">
-                            <div class="surat-kop-inner">
-                                <table class="surat-kop-table">
-                                    <tr>
-                                        <td style="width: 80px; vertical-align: middle; text-align: center;">
-                                            @if ($instansi->logoUrl())
-                                                <img src="{{ $instansi->logoUrl() }}" alt="Logo Instansi" class="surat-kop-logo">
-                                            @else
-                                                <div class="surat-kop-monogram">LOGO</div>
-                                            @endif
-                                        </td>
-                                        <td style="text-align: center; vertical-align: middle; padding-left: 8px;">
-                                            <p class="surat-kop-title">{{ $instansi->nama_instansi }}</p>
-                                            @if ($instansi->sub_instansi)
-                                                <p class="surat-kop-subtitle">{{ $instansi->sub_instansi }}</p>
-                                            @endif
-                                            <p class="surat-kop-address">{{ $instansi->alamat }}</p>
-                                            @if ($instansi->kontak)
-                                                <p class="surat-kop-contact">{{ $instansi->kontak }}</p>
-                                            @endif
-                                        </td>
-                                    </tr>
-                                </table>
-                            </div>
-                        </div>
-                        <div class="surat-body" x-html="renderedPreviewHtml"></div>
-                        <div class="surat-ttd-block" x-show="tampilkanTtd">
-                            <div class="surat-ttd-single">
-                                <p style="margin: 0;">{{ $instansi->kota_instansi ?: 'Bandar Lampung' }}, {{ now()->translatedFormat('d F Y') }}</p>
-                                <p style="margin: 2px 0 0 0;">{{ $instansi->jabatan_penandatangan }},</p>
-                                @if (($instansi->mode_ttd ?: 'manual') === 'gambar' && $instansi->ttdUrl())
-                                    <div class="surat-ttd-img-wrap">
-                                        <img src="{{ $instansi->ttdUrl() }}" alt="Tanda tangan pejabat" width="140" height="62" class="surat-ttd-img">
-                                    </div>
-                                @elseif (($instansi->mode_ttd ?: 'manual') === 'elektronik')
-                                    <div class="surat-tte-box">
-                                        <div class="surat-tte-label">Ditandatangani secara elektronik</div>
-                                        <div class="surat-tte-meta">Kode: OTOMATIS-SAAT-ACC</div>
-                                    </div>
-                                @else
-                                    <div class="surat-ttd-space"></div>
-                                @endif
-                                <p style="margin: 0;">{{ $instansi->nama_penandatangan }}</p>
-                                @if ($instansi->nip_penandatangan)
-                                    <p style="margin: 2px 0 0 0;">NIP {{ $instansi->nip_penandatangan }}</p>
-                                @endif
-                            </div>
-                        </div>
-
-                        <div class="surat-doc-footer surat-doc-footer-content">
-                            @if (($instansi->mode_ttd ?: 'manual') === 'elektronik')
-                                <p>Dokumen ini telah ditandatangani secara elektronik menggunakan sertifikat elektronik yang diterbitkan oleh Balai Besar Sertifikasi Elektronik (BSrE), Badan Siber dan Sandi Negara (BSSN).</p>
-                                <p class="surat-doc-footer-meta">Sesuai UU ITE Nomor 11 Tahun 2008 Pasal 5 ayat (1) | Laman: lampung.kemenkum.go.id</p>
-                            @else
-                                <p style="text-align: center;">{{ $instansi->sub_instansi ?: $instansi->nama_instansi }} | {{ $instansi->alamat }} @if ($instansi->kontak) | {{ $instansi->kontak }} @endif</p>
-                            @endif
-                        </div>
+                        @include('surat.partials.pratinjau-template')
                     </div>
                 </div>
                 </div>

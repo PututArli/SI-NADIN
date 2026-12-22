@@ -113,6 +113,9 @@
             <p class="font-semibold text-[#111827]">Akun contoh bawaan (seeder):</p>
             <p>Admin TU: <span class="font-mono text-[#111827]">admin@instansi.local</span></p>
             <p>Pegawai: <span class="font-mono text-[#111827]">pegawai@instansi.local</span> (sandi: <span class="font-mono text-[#111827]">password123</span>)</p>
+            <p class="pt-3 mt-3 border-t border-neutral-200 text-[11px] text-[#52525B] leading-relaxed">
+                Berpedoman pada <x-tautan-regulasi kunci="permenkum-3-2025">Peraturan Menteri Hukum RI Nomor 3 Tahun 2025</x-tautan-regulasi> tentang Tata Naskah Dinas Kementerian Hukum dan <x-tautan-regulasi kunci="permenkum-16-2026">Peraturan Menteri Hukum RI Nomor 16 Tahun 2026</x-tautan-regulasi> tentang Organisasi dan Tata Kerja di Lingkungan Kementerian Hukum.
+            </p>
         </div>
     </main>
 </body>

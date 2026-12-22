@@ -13,6 +13,7 @@ class TemplateSurat extends Model
         'kode_surat',
         'nama_template',
         'kategori',
+        'jenis_naskah',
         'deskripsi',
         'isi_template_html',
         'skema_form_json',

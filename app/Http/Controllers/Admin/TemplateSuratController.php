@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\TemplateSurat;
 use App\Services\PengaturanInstansiService;
 use App\Services\TemplateSuratService;
+use App\Support\BentukNaskah;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -41,10 +42,11 @@ class TemplateSuratController extends Controller
             ['key' => 'keperluan', 'label' => 'Keperluan / Uraian', 'type' => 'textarea', 'required' => true, 'placeholder' => 'Tuliskan uraian surat'],
         ];
 
-        $defaultHtml = '<div class="surat-judul-tengah"><p class="surat-judul-utama"><u>JUDUL SURAT</u></p><p class="surat-judul-nomor">Nomor: {{nomor_surat}}</p></div><p>Yang bertanda tangan di bawah ini menerangkan bahwa {{nama}} (NIP. {{nip}}), jabatan {{jabatan}}, mengajukan keperluan: {{keperluan}}.</p><p>Demikian surat ini dibuat untuk dipergunakan sebagaimana mestinya.</p>';
+        $defaultHtml = '<div class="surat-judul-tengah"><p class="surat-judul-utama">JUDUL SURAT</p><p class="surat-judul-nomor">NOMOR {{nomor_surat}}</p></div><p>Yang bertanda tangan di bawah ini menerangkan bahwa {{nama}} (NIP {{nip}}), jabatan {{jabatan}}, mengajukan keperluan: {{keperluan}}.</p><p>Demikian surat ini dibuat untuk dipergunakan sebagaimana mestinya.</p>';
 
         $template = new TemplateSurat([
             'kategori' => 'Kepegawaian',
+            'jenis_naskah' => BentukNaskah::BAWAAN,
             'isi_template_html' => $defaultHtml,
             'skema_form_json' => $defaultSchema,
             'tampilkan_kop' => true,
@@ -121,9 +123,10 @@ class TemplateSuratController extends Controller
     private function validatePayload(Request $request, ?int $ignoreId = null): array
     {
         $validated = $request->validate([
-            'kode_surat' => ['required', 'string', 'max:30', 'regex:/^[A-Za-z0-9._-]+$/', Rule::unique('template_surat', 'kode_surat')->ignore($ignoreId)],
-            'nama_template' => ['required', 'string', 'max:180'],
+            'kode_surat' => ['required', 'string', 'max:30', 'regex:/^[A-Za-z0-9._-]+$/'],
+            'nama_template' => ['required', 'string', 'max:180', Rule::unique('template_surat', 'nama_template')->ignore($ignoreId)],
             'kategori' => ['required', 'string', 'max:80'],
+            'jenis_naskah' => ['nullable', Rule::in(array_keys(BentukNaskah::pilihan()))],
             'deskripsi' => ['nullable', 'string', 'max:1000'],
             'isi_template_html' => ['required', 'string'],
             'skema_form_json' => ['required', 'string'],
@@ -136,7 +139,7 @@ class TemplateSuratController extends Controller
         ], [
             'kode_surat.required' => 'Kode surat wajib diisi.',
             'kode_surat.regex' => 'Kode surat hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung.',
-            'kode_surat.unique' => 'Kode surat sudah digunakan template lain.',
+            'nama_template.unique' => 'Nama template sudah digunakan template lain.',
             'nama_template.required' => 'Nama template wajib diisi.',
             'kategori.required' => 'Kategori template wajib diisi.',
             'isi_template_html.required' => 'Isi template surat wajib diisi.',
@@ -148,6 +151,7 @@ class TemplateSuratController extends Controller
         }
 
         $validated['skema_form_json'] = $decodedSchema;
+        $validated['jenis_naskah'] = ($validated['jenis_naskah'] ?? null) ?: BentukNaskah::BAWAAN;
         $validated['tampilkan_kop'] = $request->boolean('tampilkan_kop');
         $validated['tampilkan_ttd'] = $request->boolean('tampilkan_ttd');
         $validated['status_aktif'] = $request->boolean('status_aktif');

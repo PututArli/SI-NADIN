@@ -81,9 +81,10 @@
                         <label for="font_dokumen" class="field-label">Jenis Huruf Naskah Dinas</label>
                         <select id="font_dokumen" name="font_dokumen" class="field-select">
                             <option value="Arial" @selected(old('font_dokumen', $instansi->font_dokumen ?: 'Arial') === 'Arial')>Arial 12pt (Standar Korespondensi Permenkum 3/2025)</option>
-                            <option value="Bookman Old Style" @selected(old('font_dokumen', $instansi->font_dokumen) === 'Bookman Old Style')>Bookman Old Style 12pt (Pengaturan &amp; Penetapan)</option>
+                            <option value="Bookman Old Style" @selected(old('font_dokumen', $instansi->font_dokumen) === 'Bookman Old Style')>Bookman Old Style 12pt</option>
                             <option value="Times New Roman" @selected(old('font_dokumen', $instansi->font_dokumen) === 'Times New Roman')>Times New Roman 12pt</option>
                         </select>
+                        <p class="mt-1.5 text-xs text-[#52525B]">Sumber: <x-tautan-regulasi kunci="permenkum-3-2025" class="inline-block py-1" />, Pasal 94. Surat edaran selalu memakai Bookman Old Style.</p>
                     </div>
                 </div>
 
@@ -140,7 +141,7 @@
                         <code class="bg-neutral-100 px-1 py-0.5 rounded">@{{bulan_romawi}}</code>,
                         <code class="bg-neutral-100 px-1 py-0.5 rounded">@{{bulan_angka}}</code>,
                         <code class="bg-neutral-100 px-1 py-0.5 rounded">@{{tahun}}</code>.
-                        Contoh Kanwil Lampung: <strong>W.9-UM.01.01-001</strong>.
+                        Contoh Kanwil Lampung: <strong>W.9-UM.01.01-1</strong>. Sumber: <x-tautan-regulasi kunci="permenkum-3-2025" />, Pasal 81 sampai 83; kode wilayah: <x-tautan-regulasi kunci="permenkumham-5-2022" />, Lampiran halaman 10.
                     </p>
                 </div>
             </div>
@@ -148,7 +149,7 @@
             <div class="pt-6 border-t border-neutral-200 space-y-4">
                 <h2 class="text-sm font-bold text-[#111827]">Pejabat Penandatangan Utama</h2>
                 <div class="min-w-0">
-                    <label for="nama_penandatangan" class="field-label">Nama Pejabat Penandatangan</label>
+                    <label for="nama_penandatangan" class="field-label">Nama Pejabat Penandatangan (tanpa gelar)</label>
                     <input
                         id="nama_penandatangan"
                         name="nama_penandatangan"
@@ -208,7 +209,7 @@
                     <select id="mode_ttd" name="mode_ttd" class="field-select">
                         <option value="manual" @selected(old('mode_ttd', $instansi->mode_ttd ?: 'manual') === 'manual')>Ruang Kosong Tanda Tangan Basah (Manual)</option>
                         <option value="gambar" @selected(old('mode_ttd', $instansi->mode_ttd) === 'gambar')>Gambar Tanda Tangan / Stempel otomatis (PNG transparan)</option>
-                        <option value="elektronik" @selected(old('mode_ttd', $instansi->mode_ttd) === 'elektronik')>Tanda Tangan Elektronik (Blok TTE + Kode Verifikasi)</option>
+                        <option value="elektronik" @selected(old('mode_ttd', $instansi->mode_ttd) === 'elektronik')>Kode Verifikasi Internal (bukan TTE tersertifikasi)</option>
                     </select>
                 </div>
 
@@ -238,31 +239,7 @@
         <aside class="lg:col-span-5 min-w-0 lg:sticky lg:top-24 space-y-3">
             <h2 class="text-sm font-bold text-[#111827] px-1">Pratinjau Kop Surat</h2>
             <div class="keep-paper bg-white text-[#111827] border border-neutral-200 rounded-xl p-6" style="font-family: {{ $instansi->cssFontFamily() }};">
-                <div class="surat-kop-wrap" style="margin-bottom: 0;">
-                    <div class="surat-kop-inner">
-                        <table class="surat-kop-table">
-                            <tr>
-                                <td style="width: 78px; vertical-align: middle; text-align: center;">
-                                    @if ($instansi->logoUrl())
-                                        <img src="{{ $instansi->logoUrl() }}" alt="Logo {{ $instansi->nama_instansi }}" class="surat-kop-logo" style="width:58px;height:auto;max-height:64px;">
-                                    @else
-                                        <div class="surat-kop-monogram" aria-label="Placeholder logo instansi">LOGO</div>
-                                    @endif
-                                </td>
-                                <td style="text-align: center; vertical-align: middle; padding-left: 8px;">
-                                    <p class="surat-kop-title" style="font-size: 11.5pt;">{{ $instansi->nama_instansi }}</p>
-                                    @if ($instansi->sub_instansi)
-                                        <p class="surat-kop-subtitle" style="font-size: 12pt;">{{ $instansi->sub_instansi }}</p>
-                                    @endif
-                                    <p class="surat-kop-address" style="font-size: 8.5pt;">{{ $instansi->alamat }}</p>
-                                    @if ($instansi->kontak)
-                                        <p class="surat-kop-contact" style="font-size: 8pt;">{{ $instansi->kontak }}</p>
-                                    @endif
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
-                </div>
+                @include('surat.partials.kop', ['bentuk' => \App\Support\BentukNaskah::untuk('umum'), 'logoSrc' => $instansi->logoUrl()])
             </div>
             <p class="text-xs text-[#52525B] px-1">
                 Unggah logo instansi melalui formulir di sebelah kiri untuk mengganti placeholder LOGO pada cetakan PDF dan DOCX.
@@ -271,24 +248,7 @@
             <div class="pt-3 space-y-2">
                 <h2 class="text-sm font-bold text-[#111827] px-1">Pratinjau Blok Tanda Tangan</h2>
                 <div class="keep-paper bg-white text-[#111827] border border-neutral-200 rounded-xl p-6 text-sm" style="font-family: {{ $instansi->cssFontFamily() }};">
-                    <p style="margin: 0;">{{ $instansi->kota_instansi ?: 'Bandar Lampung' }}, {{ now()->translatedFormat('d F Y') }}</p>
-                    <p style="margin: 2px 0 0 0;">{{ $instansi->jabatan_penandatangan }},</p>
-                    @if (($instansi->mode_ttd ?: 'manual') === 'gambar' && $instansi->ttdUrl())
-                        <div class="my-2">
-                            <img src="{{ $instansi->ttdUrl() }}" alt="Pratinjau tanda tangan pejabat" width="140" height="62" class="max-h-16 object-contain">
-                        </div>
-                    @elseif (($instansi->mode_ttd ?: 'manual') === 'elektronik')
-                        <div class="surat-tte-box">
-                            <div class="surat-tte-label">Ditandatangani secara elektronik</div>
-                            <div class="surat-tte-meta">Kode: CONTOH-VERIFIKASI</div>
-                        </div>
-                    @else
-                        <div class="h-16"></div>
-                    @endif
-                    <p style="margin: 0;">{{ $instansi->nama_penandatangan }}</p>
-                    @if ($instansi->nip_penandatangan)
-                        <p style="margin: 2px 0 0 0;">NIP {{ $instansi->nip_penandatangan }}</p>
-                    @endif
+                    @include('surat.partials.tanda-tangan', ['bentuk' => \App\Support\BentukNaskah::untuk('umum'), 'tanggal' => now()->translatedFormat('j F Y'), 'ttdSrc' => $instansi->ttdUrl(), 'kode' => 'CONTOH-VERIFIKASI'])
                 </div>
             </div>
         </aside>

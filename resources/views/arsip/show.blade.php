@@ -5,14 +5,19 @@
 @section('page_title', $riwayat->nomor_surat)
 
 @section('header_actions')
-    @if ($canExportOrPrint)
-        <a href="{{ route('arsip.print', $riwayat) }}" target="_blank" rel="noopener" class="btn-primary">Cetak Langsung</a>
-        <a href="{{ route('arsip.pdf', $riwayat) }}" class="btn-secondary">Unduh PDF</a>
-        <a href="{{ route('arsip.docx', $riwayat) }}" class="btn-secondary">Unduh DOCX</a>
-    @endif
-    <a href="{{ route('surat.create', ['template' => $riwayat->template_id, 'duplikat' => $riwayat->id]) }}" class="btn-secondary">
+    <a href="{{ route('surat.create', ['template' => $riwayat->template_id, 'duplikat' => $riwayat->id]) }}" class="{{ $canExportOrPrint ? 'btn-ghost order-last sm:order-none' : 'btn-secondary' }}">
         {{ $riwayat->isRejected() ? 'Perbaiki & Ajukan Ulang' : 'Buat Serupa' }}
     </a>
+    @if ($canExportOrPrint)
+        <div class="btn-group" role="group" aria-label="Unduh surat">
+            <a href="{{ route('arsip.pdf', $riwayat) }}">Unduh PDF</a>
+            <a href="{{ route('arsip.docx', $riwayat) }}">Unduh DOCX</a>
+        </div>
+        <a href="{{ route('arsip.print', $riwayat) }}" target="_blank" rel="noopener" class="btn-primary">Cetak</a>
+        @if (in_array(session('unduh'), ['pdf', 'docx'], true))
+            <a href="{{ route('arsip.' . session('unduh'), $riwayat) }}" download data-unduh-otomatis hidden>Unduh otomatis</a>
+        @endif
+    @endif
 @endsection
 
 @section('content')
@@ -27,7 +32,7 @@
                             @if (auth()->user()->isAdmin())
                                 Periksa isi surat di sebelah kanan. Saat disetujui, nomor resmi akan langsung diterbitkan dan dokumen siap dicetak untuk ditandatangani.
                             @else
-                                Tombol Cetak Langsung, Unduh PDF, dan Unduh DOCX akan aktif otomatis setelah Admin Tata Usaha menyetujui surat ini.
+                                Tombol Cetak, Unduh PDF, dan Unduh DOCX akan aktif otomatis setelah Admin Tata Usaha menyetujui surat ini.
                             @endif
                         </p>
                     </div>
@@ -141,7 +146,7 @@
                 </dl>
 
                 <div class="pt-4 border-t border-neutral-200 flex items-center justify-between gap-2">
-                    <a href="{{ route('arsip.index') }}" class="text-sm font-semibold text-[#1E3A5F] hover:underline">
+                    <a href="{{ route('arsip.index') }}" data-kembali class="text-sm font-semibold text-[#1E3A5F] hover:underline">
                         Kembali ke Arsip
                     </a>
                     @if (auth()->user()->isAdmin() || ! $riwayat->isApproved())
@@ -156,6 +161,7 @@
         </aside>
 
         <section
+            x-panel-pratinjau
             x-data="documentViewer({ ukuranKertas: @js($riwayat->ukuran_kertas) })"
             @keydown.escape.window="closeFullscreen()"
             class="lg:col-span-8 min-w-0 lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)] flex flex-col gap-3"
@@ -166,36 +172,7 @@
                     <span class="text-xs font-mono text-[#52525B]">{{ $riwayat->ukuran_kertas }} ({{ $riwayat->ukuran_kertas === 'F4' ? '215 × 330 mm' : '210 × 297 mm' }})</span>
                 </div>
 
-                <div class="flex items-center gap-1.5">
-                    <div class="inline-flex items-center rounded-lg border border-neutral-300 bg-white p-0.5 text-xs font-semibold">
-                        <button type="button" @click="zoomOut()" aria-label="Perkecil pratinjau" class="min-h-[32px] w-8 rounded-md text-[#111827] hover:bg-neutral-100">&minus;</button>
-                        <span class="px-2 font-mono text-[#52525B] min-w-[48px] text-center" x-text="zoomPercent"></span>
-                        <button type="button" @click="zoomIn()" aria-label="Perbesar pratinjau" class="min-h-[32px] w-8 rounded-md text-[#111827] hover:bg-neutral-100">+</button>
-                    </div>
-                    <button
-                        type="button"
-                        @click="setZoom('fit')"
-                        :class="zoomMode === 'fit' ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]' : 'bg-white text-[#111827] border-neutral-300 hover:bg-neutral-100'"
-                        class="min-h-[36px] px-2.5 rounded-lg border text-xs font-semibold"
-                    >
-                        Pas
-                    </button>
-                    <button
-                        type="button"
-                        @click="setZoom('1')"
-                        :class="zoomMode === '1' ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]' : 'bg-white text-[#111827] border-neutral-300 hover:bg-neutral-100'"
-                        class="min-h-[36px] px-2.5 rounded-lg border text-xs font-semibold"
-                    >
-                        100%
-                    </button>
-                    <button
-                        type="button"
-                        @click="openFullscreen()"
-                        class="min-h-[36px] px-2.5 rounded-lg border border-neutral-300 bg-white text-xs font-semibold text-[#111827] hover:bg-neutral-100"
-                    >
-                        Layar Penuh
-                    </button>
-                </div>
+                @include('surat.partials.alat-pratinjau')
             </div>
 
             <div
@@ -208,7 +185,7 @@
                     <div
                         x-ref="paperSheet"
                         class="surat-sheet origin-top-left absolute top-0 left-0 {{ $riwayat->ukuran_kertas === 'F4' ? 'surat-sheet-f4' : 'surat-sheet-a4' }}"
-                        :style="`transform: scale(${previewScale}); font-family: {{ $instansi->cssFontFamily() }};`"
+                        :style="`transform: scale(${previewScale}); font-family: {{ $instansi->cssFontFamily($riwayat->template) }};`"
                     >
                         {!! $documentHtml !!}
                     </div>
@@ -232,7 +209,7 @@
                     <button type="button" @click="closeFullscreen()" class="btn-secondary">Tutup (Esc)</button>
                 </div>
                 <div class="flex-1 min-h-0 overflow-auto overscroll-contain p-6 sm:p-10" @click.self="closeFullscreen()">
-                    <div class="surat-sheet {{ $riwayat->ukuran_kertas === 'F4' ? 'surat-sheet-f4' : 'surat-sheet-a4' }}" style="font-family: {{ $instansi->cssFontFamily() }};">
+                    <div class="surat-sheet {{ $riwayat->ukuran_kertas === 'F4' ? 'surat-sheet-f4' : 'surat-sheet-a4' }}" style="font-family: {{ $instansi->cssFontFamily($riwayat->template) }};">
                         {!! $documentHtml !!}
                     </div>
                 </div>

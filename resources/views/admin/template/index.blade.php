@@ -27,7 +27,7 @@
                     type="search"
                     value="{{ $search }}"
                     @input="scheduleFetch(280)"
-                    placeholder="Contoh: SPT, Cuti, Keterangan"
+                    placeholder="Contoh: Tugas, Cuti, Keterangan"
                     class="field-input"
                 >
             </div>

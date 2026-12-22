@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\BentukNaskah;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
@@ -73,19 +74,27 @@ class PengaturanInstansi extends Model
         return asset('storage/' . ltrim($this->gambar_ttd, '/'));
     }
 
-    public function cssFontFamily(): string
+    /** Huruf yang ditentukan peraturan untuk jenis naskah didahulukan daripada pengaturan instansi. */
+    public function fontUntuk(?TemplateSurat $template = null): string
     {
-        return match ($this->font_dokumen) {
+        $fontWajib = $template ? BentukNaskah::untuk($template->jenis_naskah)['font'] : null;
+
+        return $fontWajib ?? ($this->font_dokumen ?: 'Arial');
+    }
+
+    public function cssFontFamily(?TemplateSurat $template = null): string
+    {
+        return match ($this->fontUntuk($template)) {
             'Bookman Old Style' => "'Bookman Old Style', Georgia, serif",
             'Times New Roman' => "'Times New Roman', Times, Georgia, serif",
             default => "Arial, Helvetica, sans-serif",
         };
     }
 
-    public function pdfFontFamily(): string
+    public function pdfFontFamily(?TemplateSurat $template = null): string
     {
-        return match ($this->font_dokumen) {
-            'Bookman Old Style' => "Georgia, 'Times New Roman', serif",
+        return match ($this->fontUntuk($template)) {
+            'Bookman Old Style' => "'Bookman Old Style', 'Times New Roman', serif",
             'Times New Roman' => "'Times New Roman', Times, serif",
             default => "Helvetica, Arial, sans-serif",
         };

@@ -27,11 +27,14 @@ class PersetujuanSuratService
         return DB::transaction(function () use ($riwayat, $approver, $instansi, $manualNomorSurat, $catatan) {
             $nomorUrut = $riwayat->nomor_urut;
             $nomorSurat = $riwayat->nomor_surat;
+            $kodeSurat = $riwayat->kode_surat;
 
             if ($riwayat->isPending() || $nomorUrut === 0 || str_starts_with($nomorSurat, 'DRAFT-') || str_starts_with($nomorSurat, 'PENGAJUAN-')) {
                 $generated = $this->nomorSuratService->generatePreview($riwayat->template, $instansi, $riwayat->tanggal_surat);
                 $nomorUrut = $generated['nomor_urut'];
                 $nomorSurat = $generated['nomor_surat'];
+                // Kode template bisa diganti Admin setelah surat diajukan; samakan agar urutan nomor tidak ganda.
+                $kodeSurat = strtoupper($riwayat->template->kode_surat);
             }
 
             if ($manualNomorSurat !== null && trim($manualNomorSurat) !== '') {
@@ -49,6 +52,7 @@ class PersetujuanSuratService
             $riwayat->update([
                 'nomor_surat' => $nomorSurat,
                 'nomor_urut' => $nomorUrut,
+                'kode_surat' => $kodeSurat,
                 'hasil_html' => $bodyHtml,
                 'status_surat' => RiwayatSurat::STATUS_DISETUJUI,
                 'disetujui_oleh' => $approver->id,

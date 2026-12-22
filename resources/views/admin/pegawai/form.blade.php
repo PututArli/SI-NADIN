@@ -5,13 +5,14 @@
 @section('page_title', $isEdit ? 'Ubah Data Pegawai' : 'Tambah Data Pegawai')
 
 @section('header_actions')
-    <a href="{{ route('admin.pegawai.index') }}" class="btn-secondary">
+    <a href="{{ route('admin.pegawai.index') }}" data-kembali class="btn-secondary">
         Kembali ke Daftar
     </a>
 @endsection
 
 @section('content')
     <form
+        data-halaman-formulir
         method="POST"
         action="{{ $isEdit ? route('admin.pegawai.update', $pegawai) : route('admin.pegawai.store') }}"
         class="max-w-3xl bg-white border border-neutral-200 rounded-xl p-6 sm:p-7 space-y-5"
@@ -128,7 +129,7 @@
         </div>
 
         <div class="pt-4 border-t border-neutral-200 flex items-center justify-end gap-2.5">
-            <a href="{{ route('admin.pegawai.index') }}" class="btn-secondary">Batal</a>
+            <a href="{{ route('admin.pegawai.index') }}" data-kembali class="btn-secondary">Batal</a>
             <button type="submit" class="btn-primary">
                 {{ $isEdit ? 'Simpan Perubahan' : 'Simpan Data Pegawai' }}
             </button>

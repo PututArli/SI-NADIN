@@ -66,7 +66,7 @@
                     @endif
                 </section>
             @else
-                <p class="text-xs text-[#52525B] mb-3">Menampilkan <strong class="font-semibold text-[#111827]">{{ $templates->count() }}</strong> jenis naskah dinas siap pakai.</p>
+                <p class="text-xs text-[#52525B] mb-3">Menampilkan <strong class="font-semibold text-[#111827]">{{ $templates->count() }}</strong> jenis naskah dinas siap pakai. Format mengacu pada <x-tautan-regulasi kunci="permenkum-3-2025" /> dan kode klasifikasi pada <x-tautan-regulasi kunci="permenkumham-5-2022" />.</p>
                 <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     @foreach ($templates as $tpl)
                         <article class="bg-white border border-neutral-200 rounded-xl p-6 flex flex-col justify-between gap-5 hover:border-[#1E3A5F] transition-colors">

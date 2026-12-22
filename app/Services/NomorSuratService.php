@@ -44,7 +44,7 @@ class NomorSuratService
     {
         $replacements = [
             '{{kode_wilayah}}' => strtoupper(trim($kodeWilayah)),
-            '{{nomor_urut}}' => str_pad((string) $nomorUrut, 3, '0', STR_PAD_LEFT),
+            '{{nomor_urut}}' => (string) $nomorUrut,
             '{{kode_surat}}' => strtoupper($kodeSurat),
             '{{bulan_romawi}}' => $this->toRoman((int) $tanggal->month),
             '{{bulan_angka}}' => str_pad((string) $tanggal->month, 2, '0', STR_PAD_LEFT),
