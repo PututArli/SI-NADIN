@@ -5,17 +5,18 @@ namespace App\Services;
 use App\Models\RiwayatSurat;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 
 class ArsipSuratService
 {
-    public function paginate(User $user, array $filters = [], int $perPage = 15): LengthAwarePaginator
+    public function query(User $user, array $filters = []): Builder
     {
-        $query = RiwayatSurat::query()
+        return RiwayatSurat::query()
             ->with(['template', 'user', 'pegawai', 'penyetuju'])
-            ->when(! $user->isAdmin(), fn ($q) => $q->where('user_id', $user->id))
+            ->terlihatOleh($user)
             ->when(! empty($filters['status_surat']), function ($q) use ($filters) {
                 if ($filters['status_surat'] === RiwayatSurat::STATUS_DISETUJUI) {
-                    $q->whereIn('status_surat', [RiwayatSurat::STATUS_DISETUJUI, RiwayatSurat::STATUS_TERBIT]);
+                    $q->whereIn('status_surat', RiwayatSurat::STATUS_SUDAH_TERBIT);
                 } else {
                     $q->where('status_surat', $filters['status_surat']);
                 }
@@ -31,23 +32,51 @@ class ArsipSuratService
                         ->orWhereHas('pegawai', fn ($pq) => $pq->where('nama', 'like', $like)->orWhere('nip', 'like', $like))
                         ->orWhereHas('user', fn ($uq) => $uq->where('name', 'like', $like));
                 });
-            });
-
-        return $query
-            ->orderByRaw("CASE WHEN status_surat = 'menunggu_persetujuan' THEN 0 ELSE 1 END")
+            })
+            ->orderByRaw("CASE status_surat WHEN 'menunggu_persetujuan' THEN 0 WHEN 'draf' THEN 1 ELSE 2 END")
             ->orderByDesc('tanggal_surat')
-            ->orderByDesc('id')
-            ->paginate($perPage)
-            ->withQueryString();
+            ->orderByDesc('id');
+    }
+
+    public function paginate(User $user, array $filters = [], int $perPage = 15): LengthAwarePaginator
+    {
+        return $this->query($user, $filters)->paginate($perPage)->withQueryString();
     }
 
     public function canAccess(User $user, RiwayatSurat $riwayat): bool
     {
-        return $user->isAdmin() || $riwayat->user_id === $user->id;
+        return $riwayat->user_id === $user->id || ($user->isAdmin() && ! $riwayat->isDraft());
     }
 
-    public function delete(RiwayatSurat $riwayat): void
+    /** Draf langsung hilang. Surat lain masuk ke Surat Terhapus dan masih bisa dipulihkan Admin. */
+    public function delete(RiwayatSurat $riwayat, User $user): void
     {
+        if ($riwayat->isDraft()) {
+            $riwayat->forceDelete();
+
+            return;
+        }
+
+        $riwayat->update(['dihapus_oleh' => $user->id]);
         $riwayat->delete();
+    }
+
+    public function terhapus(string $search = '', int $perPage = 15): LengthAwarePaginator
+    {
+        return RiwayatSurat::onlyTrashed()
+            ->with(['template', 'user', 'penghapus'])
+            ->when($search !== '', function ($q) use ($search) {
+                $like = '%' . $search . '%';
+                $q->where(fn ($sub) => $sub->where('nomor_surat', 'like', $like)->orWhere('judul_ringkas', 'like', $like));
+            })
+            ->orderByDesc('deleted_at')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    public function pulihkan(RiwayatSurat $riwayat): void
+    {
+        $riwayat->restore();
+        $riwayat->update(['dihapus_oleh' => null]);
     }
 }

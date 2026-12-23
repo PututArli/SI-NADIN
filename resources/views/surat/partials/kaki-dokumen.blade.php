@@ -3,9 +3,9 @@
     <div class="surat-doc-footer surat-doc-footer-content">
         <p>Dokumen ini disetujui dan diarsipkan melalui SI-NADIN dengan kode verifikasi internal, bukan tanda tangan elektronik tersertifikasi.</p>
         <p class="surat-doc-footer-meta">
-            Laman: lampung.kemenkum.go.id
+            Cek keaslian di {{ route('verifikasi') }}
             @if (! empty($kode))
-                | Kode Verifikasi: {{ $kode }}
+                dengan kode {{ $kode }}
             @endif
         </p>
     </div>

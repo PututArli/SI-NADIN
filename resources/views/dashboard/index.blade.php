@@ -12,28 +12,47 @@
 
 @section('content')
     <div class="space-y-10">
+        <x-peringatan-penandatangan :instansi="$instansi" />
+
         @if ($user->isAdmin() && $pendingCount > 0)
             <div class="bg-white border border-amber-300 rounded-xl px-6 py-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <p class="text-sm font-semibold text-[#111827]">
-                        Ada {{ $pendingCount }} pengajuan surat menunggu persetujuan Tata Usaha.
+                        {{ $pendingCount }} surat menunggu persetujuan Anda.
                     </p>
-                    <p class="text-xs text-[#52525B] mt-0.5">Surat baru dapat dicetak dan diunduh pegawai setelah Anda menyetujuinya.</p>
+                    <p class="text-xs text-[#52525B] mt-0.5">Pegawai baru bisa mencetak dan mengunduhnya setelah disetujui.</p>
                 </div>
                 <a href="{{ route('arsip.index', ['status_surat' => 'menunggu_persetujuan']) }}" class="btn-primary">
-                    Tinjau Persetujuan
+                    Tinjau Pengajuan
                 </a>
             </div>
+        @endif
+
+        @if ($perluDilanjutkan->isNotEmpty())
+            <section class="bg-white border border-neutral-200 rounded-xl overflow-hidden">
+                <h2 class="px-6 py-4 border-b border-neutral-200 text-base font-bold text-[#111827]">Perlu Anda Lanjutkan</h2>
+                <ul class="divide-y divide-neutral-200">
+                    @foreach ($perluDilanjutkan as $item)
+                        <li class="px-6 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                            <div class="min-w-0 text-sm">
+                                <p class="font-medium text-[#111827] break-words">{{ $item->judul_ringkas ?: $item->template->nama_template }}</p>
+                                <p class="text-xs"><span class="font-semibold"><x-status-surat :surat="$item" /></span> <span class="text-[#52525B]">&middot; diubah {{ $item->updated_at->format('d/m/Y H:i') }}</span></p>
+                            </div>
+                            <a href="{{ route('surat.edit', $item) }}" class="tautan-aksi">{{ $item->isDraft() ? 'Lanjutkan draf' : 'Perbaiki surat' }}</a>
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
         @endif
 
         <section>
             <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
                 <div>
-                    <h2 class="text-base font-bold text-[#111827]">Template Siap Pakai</h2>
-                    <p class="text-sm text-[#52525B] mt-0.5">Pilih jenis surat untuk langsung mengisi formulir pada format kertas {{ $instansi->ukuran_kertas }}.</p>
+                    <h2 class="text-base font-bold text-[#111827]">Template Surat</h2>
+                    <p class="text-sm text-[#52525B] mt-0.5">Pilih jenis surat, isi formulirnya, lalu periksa hasilnya di pratinjau.</p>
                 </div>
-                <a href="{{ route('surat.katalog') }}" class="text-sm font-semibold text-[#1E3A5F] hover:underline">
-                    Semua template ({{ $totalTemplateAktif }})
+                <a href="{{ route('surat.katalog') }}" class="tautan-aksi">
+                    Lihat semua ({{ $totalTemplateAktif }})
                 </a>
             </div>
 
@@ -42,9 +61,9 @@
                     <p class="text-sm font-semibold text-[#111827]">Belum ada template surat aktif.</p>
                     <p class="text-sm text-[#52525B] mt-1">
                         @if ($user->isAdmin())
-                            Tambahkan template baru agar pegawai dapat mulai membuat surat.
+                            Tambahkan template supaya pegawai bisa membuat surat.
                         @else
-                            Hubungi bagian Tata Usaha untuk mengaktifkan template surat.
+                            Hubungi Bagian Tata Usaha untuk mengaktifkan template surat.
                         @endif
                     </p>
                     @if ($user->isAdmin())
@@ -66,9 +85,9 @@
                                 <h3 class="mt-2.5 text-[15px] font-bold text-[#111827] leading-snug group-hover:text-[#1E3A5F]">
                                     {{ $tpl->nama_template }}
                                 </h3>
-                                <p class="mt-1.5 text-xs text-[#52525B] leading-relaxed line-clamp-2">
-                                    {{ $tpl->deskripsi ?: 'Template surat resmi siap isi dan cetak.' }}
-                                </p>
+                                @if ($tpl->deskripsi)
+                                    <p class="mt-1.5 text-xs text-[#52525B] leading-relaxed line-clamp-2">{{ $tpl->deskripsi }}</p>
+                                @endif
                             </div>
                             <span class="text-xs font-semibold text-[#1E3A5F]">Buat surat</span>
                         </a>
@@ -84,25 +103,25 @@
                         {{ $user->isAdmin() ? 'Arsip Surat Terbaru' : 'Riwayat Surat Anda' }}
                     </h2>
                     <p class="text-xs text-[#52525B] mt-0.5">
-                        Total tercatat: <strong class="text-[#111827]">{{ $totalSurat }}</strong> surat ({{ $suratBulanIni }} bulan ini)
+                        <strong class="text-[#111827]">{{ $totalSurat }}</strong> surat, {{ $suratBulanIni }} bertanggal bulan ini
                         @if ($user->isAdmin())
                             &middot; <strong class="text-[#111827]">{{ $totalPegawaiAktif }}</strong> pegawai aktif
                         @endif
                     </p>
                 </div>
-                <a href="{{ route('arsip.index') }}" class="text-sm font-semibold text-[#1E3A5F] hover:underline">
-                    Lihat seluruh arsip
+                <a href="{{ route('arsip.index') }}" class="tautan-aksi">
+                    Buka arsip
                 </a>
             </div>
 
             @if ($riwayatTerbaru->isEmpty())
                 <div class="px-6 py-12 text-center">
-                    <p class="text-sm font-semibold text-[#111827]">Belum ada surat yang diarsipkan.</p>
+                    <p class="text-sm font-semibold text-[#111827]">Belum ada surat.</p>
                     <p class="text-sm text-[#52525B] mt-1">Pilih salah satu template di atas untuk membuat surat pertama.</p>
                 </div>
             @else
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm text-left border-collapse">
+                <div class="tabel-wadah">
+                    <table class="tabel-tumpuk w-full text-sm text-left border-collapse">
                         <thead>
                             <tr class="border-b border-neutral-200 text-xs font-semibold text-[#52525B] bg-neutral-50/70">
                                 <th class="px-6 py-3">Nomor Surat</th>
@@ -115,37 +134,33 @@
                         <tbody class="divide-y divide-neutral-200">
                             @foreach ($riwayatTerbaru as $item)
                                 <tr class="hover:bg-neutral-50/70">
-                                    <td class="px-6 py-3.5 whitespace-nowrap">
-                                        <a href="{{ route('arsip.show', $item) }}" class="font-mono font-semibold text-[#1E3A5F] hover:underline">
+                                    <td class="px-6 py-3.5">
+                                        <a href="{{ route('arsip.show', $item) }}" class="tautan-aksi font-mono break-words">
                                             {{ $item->nomor_surat }}
                                         </a>
                                     </td>
-                                    <td class="px-6 py-3.5 text-[#111827]">
+                                    <td class="px-6 py-3.5 text-[#111827] break-words">
                                         {{ $item->judul_ringkas ?: $item->template->nama_template }}
                                     </td>
-                                    <td class="px-6 py-3.5 whitespace-nowrap text-xs font-semibold">
-                                        @if ($item->isApproved())
-                                            <span class="text-[#15803D]">Disetujui</span>
-                                        @elseif ($item->isPending())
-                                            <span class="text-amber-800">Menunggu ACC</span>
-                                        @else
-                                            <span class="text-[#B91C1C]">Ditolak</span>
-                                        @endif
+                                    <td data-label="Status" class="px-6 py-3.5 text-xs font-semibold">
+                                        <x-status-surat :surat="$item" />
                                     </td>
-                                    <td class="px-6 py-3.5 whitespace-nowrap text-[#52525B]">
+                                    <td data-label="Tanggal" class="px-6 py-3.5 whitespace-nowrap text-[#52525B]">
                                         {{ $item->tanggal_surat->format('d/m/Y') }}
                                     </td>
-                                    <td class="px-6 py-3.5 text-right whitespace-nowrap space-x-1">
-                                        @if ($item->isApproved())
-                                            <a href="{{ route('arsip.print', $item) }}" target="_blank" rel="noopener" class="btn-ghost text-[#1E3A5F]">Cetak</a>
-                                            <a href="{{ route('arsip.pdf', $item) }}" class="btn-ghost">PDF</a>
-                                            <a href="{{ route('arsip.docx', $item) }}" class="btn-ghost">DOCX</a>
-                                        @elseif ($item->isPending() && $user->isAdmin())
-                                            <a href="{{ route('arsip.show', $item) }}" class="btn-ghost text-[#1E3A5F]">Tinjau &amp; ACC</a>
-                                        @else
-                                            <a href="{{ route('arsip.show', $item) }}" class="btn-ghost text-[#52525B]">Lihat</a>
-                                        @endif
-                                        <a href="{{ route('surat.create', ['template' => $item->template_id, 'duplikat' => $item->id]) }}" class="btn-ghost text-[#52525B]">Buat Serupa</a>
+                                    <td class="px-6 py-3.5 text-right">
+                                        <div class="baris-aksi flex flex-wrap items-center justify-end gap-1">
+                                            @if ($item->isApproved())
+                                                <a href="{{ route('arsip.print', $item) }}" target="_blank" rel="noopener" class="btn-ghost text-[#1E3A5F]">Cetak</a>
+                                                <a href="{{ route('arsip.pdf', $item) }}" class="btn-ghost">PDF</a>
+                                                <a href="{{ route('arsip.docx', $item) }}" class="btn-ghost">DOCX</a>
+                                            @elseif ($item->isPending() && $user->isAdmin())
+                                                <a href="{{ route('arsip.show', $item) }}" class="btn-ghost text-[#1E3A5F]">Tinjau</a>
+                                            @else
+                                                <a href="{{ route('arsip.show', $item) }}" class="btn-ghost text-[#52525B]">Lihat</a>
+                                            @endif
+                                            <a href="{{ route('surat.create', ['template' => $item->template_id, 'duplikat' => $item->id]) }}" class="btn-ghost text-[#52525B]">Buat Serupa</a>
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach
@@ -157,16 +172,18 @@
 
         <section class="bg-white border border-neutral-200 rounded-xl px-6 py-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div class="min-w-0">
-                <p class="text-xs font-semibold text-[#1E3A5F]">Dasar Hukum &amp; Standar Tata Naskah Dinas</p>
-                <p class="text-sm text-[#111827] font-semibold mt-0.5">
-                    <x-tautan-regulasi kunci="permenkum-3-2025" />, <x-tautan-regulasi kunci="permenkum-16-2026" />, <x-tautan-regulasi kunci="permenkumham-5-2022" />, <x-tautan-regulasi kunci="perpres-155-2024" />, dan <x-tautan-regulasi kunci="uu-43-2009" />
-                </p>
+                <h2 class="text-base font-bold text-[#111827]">Dasar Hukum</h2>
                 <p class="text-xs text-[#52525B] mt-1">
-                    Kop surat, ruang tepi, dan pola nomor {{ $instansi->kode_wilayah ?: 'W.9' }} mengacu pada peraturan di atas.
+                    Kop surat, ruang tepi, dan pola nomor {{ $instansi->kode_wilayah ?: 'W.9' }} mengikuti peraturan ini.
                 </p>
+                <ul class="mt-1 flex flex-wrap gap-x-5">
+                    @foreach (['permenkum-3-2025', 'permenkum-16-2026', 'permenkumham-5-2022', 'perpres-155-2024', 'uu-43-2009'] as $kunci)
+                        <li><x-tautan-regulasi :kunci="$kunci" class="tautan-aksi" /></li>
+                    @endforeach
+                </ul>
             </div>
             <a href="{{ route('pedoman.index') }}" class="btn-secondary shrink-0">
-                Lihat Dasar Hukum
+                Buka Pedoman
             </a>
         </section>
     </div>

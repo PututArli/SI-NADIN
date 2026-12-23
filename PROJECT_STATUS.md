@@ -19,13 +19,23 @@ Catatan status dan arsitektur **SI-NADIN (Sistem Informasi Naskah Dinas Kanwil K
 - [x] Alur Persetujuan (ACC) & Tanda Tangan Otomatis: pengajuan pegawai masuk status `menunggu_persetujuan` (`DRAFT-...`), cetak/PDF/DOCX terkunci hingga disetujui Admin TU. Saat Admin menyetujui, nomor resmi `W.9-...` diterbitkan otomatis, blok tanda tangan terpasang (ruang TTD basah, gambar TTD, atau kode verifikasi internal yang bukan TTE tersertifikasi), dan fitur Cetak Langsung / PDF / DOCX terbuka. Jika ditolak, pegawai menerima catatan perbaikan dan bisa klik "Perbaiki & Ajukan Ulang".
 - [x] Cetak Langsung Web (`GET /arsip/{riwayat}/print`), Export PDF, Export DOCX, detail arsip dengan pratinjau proporsional (zoom & Layar Penuh), serta Arsip Surat dengan filter jenis, status, rentang tanggal, pencarian otomatis real-time, dan "Buat Serupa".
 - [x] Pengamanan Maksimal & Error Handler: middleware `SecurityHeaders` (CSP, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`), `PreventBackHistory` (`Cache-Control: no-store` pasca logout), `EnsureAccountActive` (otomatis keluarkan sesi bila pegawai dinonaktifkan), rate limiter brute-force login (5x/menit per email+IP), `HtmlSanitizerService` (allowlist anti Stored XSS), validasi MIME & dimensi unggahan, kunci integritas arsip yang sudah disetujui, halaman error ramah (`403`, `404`, `419`, `429`, `500`), dan audit log keamanan di `storage/logs/security.log`.
+- [x] Pesan singkat (toast), dialog konfirmasi, dan peringatan isian belum disimpan di semua formulir.
+- [x] Draf surat (hanya terlihat pemiliknya), serta ubah dan ajukan ulang pada pengajuan yang sama.
+- [x] Notifikasi dalam aplikasi dengan jumlah belum dibaca: pengajuan masuk untuk Admin, keputusan untuk pegawai.
+- [x] Akun Masuk: buat, ubah, nonaktifkan, hapus, kata sandi sementara yang wajib diganti. Akun yang sudah punya surat tidak bisa dihapus.
+- [x] Akun Saya: ganti kata sandi dan keluarkan perangkat lain.
+- [x] Surat Terhapus: pulihkan atau hapus selamanya. Nomor surat terhapus tetap terpakai sampai dihapus selamanya.
+- [x] Log Aktivitas untuk Admin, impor pegawai dari CSV (dicocokkan lewat NIP, semua atau tidak sama sekali), unduh daftar arsip CSV (tanpa NIP), dan verifikasi surat publik (`/verifikasi`).
+- [x] Khusus komputer: ponsel melihat peringatan (`x-khusus-desktop`), kecuali di halaman verifikasi. Penentunya layar sentuh kecil di `app.css`, bukan lebar jendela, supaya browser yang diperbesar tidak terhalang.
 
 ## Daftar Tabel Database
 1. `pegawai`: `id`, `nip`, `nama`, `pangkat_golongan`, `jabatan`, `unit_kerja`, `email`, `telepon`, `status_aktif`, timestamps.
-2. `users`: bawaan Laravel ditambah `role` (`admin` / `pegawai`) dan `pegawai_id` (FK ke `pegawai`).
+2. `users`: bawaan Laravel ditambah `role` (`admin` / `pegawai`), `pegawai_id` (FK ke `pegawai`), `status_aktif`, `wajib_ganti_sandi`, `terakhir_masuk`.
 3. `pengaturan_instansi`: `nama_instansi`, `sub_instansi`, `alamat`, `kontak`, `kota_instansi`, `logo`, `ukuran_kertas`, `kode_wilayah`, `font_dokumen`, `format_nomor_default`, `nama_penandatangan`, `nip_penandatangan`, `jabatan_penandatangan`, `gambar_ttd`, `mode_ttd`, `wajib_persetujuan_admin`.
 4. `template_surat`: `kode_surat`, `nama_template`, `kategori`, `jenis_naskah`, `deskripsi`, `isi_template_html`, `skema_form_json`, `format_nomor_override`, `ukuran_kertas_override`, `tampilkan_kop`, `tampilkan_ttd`, `status_aktif`, `urutan`.
-5. `riwayat_surat`: `nomor_surat`, `nomor_urut`, `kode_surat`, `bulan_surat`, `tahun_surat`, `template_id`, `user_id`, `pegawai_id`, `judul_ringkas`, `data_input_json`, `hasil_html`, `tanggal_surat`, `ukuran_kertas`, `status_surat`, `disetujui_oleh`, `disetujui_pada`, `catatan_persetujuan`, `kode_verifikasi`, `catatan`.
+5. `riwayat_surat`: `nomor_surat`, `nomor_urut`, `kode_surat`, `bulan_surat`, `tahun_surat`, `template_id`, `user_id`, `pegawai_id`, `judul_ringkas`, `data_input_json`, `hasil_html`, `tanggal_surat`, `ukuran_kertas`, `status_surat`, `disetujui_oleh`, `disetujui_pada`, `catatan_persetujuan`, `kode_verifikasi`, `catatan`, `deleted_at`, `dihapus_oleh`.
+6. `notifications`: tabel notifikasi bawaan Laravel.
+7. `log_aktivitas`: `user_id`, `nama_pelaku`, `peristiwa`, `kelompok`, `keterangan`, `rincian`, `ip`, `created_at`.
 
 ## Panduan Maintenance & Pengembangan Lanjutan
 Seluruh logika domain dipisahkan per fitur agar perubahan di satu modul tidak mengganggu modul lain:
@@ -36,6 +46,12 @@ Seluruh logika domain dipisahkan per fitur agar perubahan di satu modul tidak me
 - `app/Services/SuratGeneratorService.php`: render placeholder, tabel multi-pegawai, pembuatan draf/terbit, dan duplikasi.
 - `app/Services/PersetujuanSuratService.php`: logika ACC/tolak dan aturan izin cetak/ekspor (titik perluasan utama bila nanti ditambah persetujuan berjenjang Kasubbag -> Kabag TU -> Kakanwil atau integrasi BSrE/QR).
 - `app/Services/ArsipSuratService.php`: kueri arsip sesuai peran dan prioritas antrean persetujuan.
+- `app/Services/AkunService.php`: akun masuk, kata sandi sementara, dan penutupan sesi.
+- `app/Services/KabarSuratService.php`: notifikasi pengajuan dan keputusan.
+- `app/Services/ImporPegawaiService.php` dan `EksporArsipService.php`: impor dan unduh CSV.
+- `app/Models/LogAktivitas.php`: daftar peristiwa yang dicatat dan kalimat yang ditampilkan.
+- `resources/js/`: `toast.js` (pesan), `dialog.js` (konfirmasi), `jaga-isian.js` (isian belum disimpan), `navigasi.js` (tombol kembali), `alat.js` (salin dan alat kecil).
+- `tests/KantorTestCase.php`: data awal dan langkah bersama untuk tes fitur. Jalankan `php artisan test`.
 - `app/Services/Export/PdfExportService.php` & `DocxExportService.php`: ekspor dokumen presisi A4/F4.
 - `app/Support/BentukNaskah.php`: kop, kaki surat, dan huruf tiap jenis naskah menurut Lampiran dan Pasal 94 Permenkum 3/2025. Dipakai pratinjau, cetak, PDF, dan DOCX.
 - `config/naskah.php`: folder berkas Bookman Old Style untuk PDF (`FOLDER_FONT_BOOKMAN`, bawaan `C:/Windows/Fonts`). Tanpa berkas ini PDF surat edaran memakai Times.

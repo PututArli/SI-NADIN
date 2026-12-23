@@ -10,7 +10,7 @@
     @include('surat.partials.tanda-tangan', [
         'tanggal' => new \Illuminate\Support\HtmlString('<span x-text="formattedTanggalSurat"></span>'),
         'ttdSrc' => $instansi->ttdUrl(),
-        'kode' => 'TERBIT-SAAT-ACC',
+        'kode' => 'DIBUAT-SAAT-DISETUJUI',
     ])
 @endif
 

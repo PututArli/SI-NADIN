@@ -28,7 +28,8 @@ class DashboardController extends Controller
 
         $riwayatQuery = RiwayatSurat::query()
             ->with(['template', 'user', 'pegawai'])
-            ->when(! $user->isAdmin(), fn ($q) => $q->where('user_id', $user->id));
+            ->terlihatOleh($user)
+            ->where('status_surat', '!=', RiwayatSurat::STATUS_DRAF);
 
         $totalSurat = (clone $riwayatQuery)->count();
         $suratBulanIni = (clone $riwayatQuery)
@@ -55,6 +56,13 @@ class DashboardController extends Controller
             'totalPegawaiAktif' => $totalPegawaiAktif,
             'totalTemplateAktif' => $totalTemplateAktif,
             'pendingCount' => $pendingCount,
+            'perluDilanjutkan' => RiwayatSurat::query()
+                ->with('template')
+                ->where('user_id', $user->id)
+                ->whereIn('status_surat', [RiwayatSurat::STATUS_DRAF, RiwayatSurat::STATUS_DITOLAK])
+                ->orderByDesc('updated_at')
+                ->limit(5)
+                ->get(),
         ]);
     }
 }

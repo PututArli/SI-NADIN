@@ -7,6 +7,13 @@ Aplikasi web pembuatan, persetujuan, pengarsipan, dan cetak naskah dinas pegawai
 - **Auto-Fill Data Pegawai & Multi-Pegawai:** pengisian identitas otomatis dari master pegawai serta tabel penugasan multi-pegawai.
 - **Pratinjau Kertas Langsung (Live Preview):** tampilan real-time kertas A4/F4 lengkap dengan kop surat Kanwil Lampung, huruf Arial 12pt (Bookman Old Style untuk surat edaran), dan margin resmi (`2 cm / 2,5 cm / 3 cm / 2 cm`).
 - **Alur Persetujuan Admin TU & Tanda Tangan Otomatis:** pengajuan pegawai masuk antrean persetujuan; setelah disetujui Admin TU, nomor resmi `W.9-...` dan blok tanda tangan langsung diterbitkan (ruang TTD basah sebagai bawaan, gambar tanda tangan, atau kode verifikasi internal yang bukan TTE tersertifikasi).
+- **Draf, Notifikasi, dan Perbaikan:** isian bisa disimpan sebagai draf, Admin TU diberi tahu saat ada pengajuan, dan pegawai diberi tahu saat suratnya disetujui atau ditolak. Surat yang ditolak diperbaiki langsung pada pengajuan yang sama.
+- **Pesan dan Konfirmasi:** pesan singkat setelah setiap tindakan, dialog konfirmasi sebelum menghapus, dan peringatan saat meninggalkan isian yang belum disimpan.
+- **Akun Masuk:** Admin TU membuat akun dengan kata sandi sementara yang wajib diganti. Pengguna bisa mengganti kata sandi sendiri dan mengeluarkan perangkat lain.
+- **Surat Terhapus dan Log Aktivitas:** surat yang dihapus bisa dipulihkan dengan nomor yang sama, dan kegiatan penting tercatat di halaman Log Aktivitas.
+- **Impor dan Unduh CSV:** data pegawai bisa diimpor dari CSV, dan daftar arsip bisa diunduh sebagai CSV.
+- **Verifikasi Surat (`/verifikasi`):** penerima surat memeriksa kode verifikasi tanpa perlu masuk.
+- **Khusus Komputer:** di ponsel, aplikasi menampilkan peringatan untuk membuka lewat komputer. Hanya halaman verifikasi yang tetap bisa dipakai.
 - **Editor Template Visual Admin:** 2 kolom dengan 3 tab (`Editor Isi Surat`, `Kolom Form`, `Info & Pengaturan`) dan pratinjau kertas langsung.
 - **Cetak Langsung & Ekspor Dokumen:** cetak langsung dari browser (`@media print`), ekspor PDF (DomPDF), ekspor DOCX editable (PhpWord), serta arsip surat dengan filter lengkap dan fitur **Buat Serupa**.
 - **Keamanan Aplikasi:** proteksi sesi & anti-cache tombol Back pasca logout, rate limiter brute-force login, pencabutan sesi otomatis akun nonaktif, HTML sanitizer anti Stored XSS, HTTP Security Headers (CSP, X-Frame-Options, nosniff), validasi MIME unggahan, penguncian arsip terbit, halaman error khusus (`403/404/419/429/500`), dan log audit keamanan di `storage/logs/security-*.log`.
@@ -17,13 +24,19 @@ Aplikasi web pembuatan, persetujuan, pengarsipan, dan cetak naskah dinas pegawai
    ```bash
    composer install
    npm install && npm run build
-   php artisan migrate:fresh --seed
+   php artisan migrate --seed
    php artisan storage:link
    ```
 3. Jalankan server lokal (`php artisan serve` atau melalui virtual host Laragon).
 
+Jangan jalankan `php artisan migrate:fresh` pada database yang sudah dipakai, karena perintah itu menghapus semua surat. Untuk memperbarui aplikasi, cadangkan database lalu jalankan `php artisan migrate`.
+
+Sebelum dipakai di jaringan kantor, isi `APP_URL` di `.env` dengan alamat yang dibuka pengguna. Alamat itu tercetak di kaki surat sebagai tempat memeriksa kode verifikasi.
+
 ## Akun Contoh Bawaan (Seeder)
 - **Admin Tata Usaha:** `admin@instansi.local` / `password123`
 - **Pegawai:** `pegawai@instansi.local` / `password123`
+
+Ganti kedua kata sandi ini sebelum aplikasi dipakai.
 
 Dokumentasi arsitektur dan status modul terbaru tersedia di [PROJECT_STATUS.md](PROJECT_STATUS.md).

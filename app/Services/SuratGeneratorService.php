@@ -12,9 +12,15 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class SuratGeneratorService
 {
+    /** Nomor pilihan Admin yang disimpan bersama draf. Garis bawah di depan tidak bisa menjadi kode variabel template. */
+    public const KUNCI_NOMOR_MANUAL = '_nomor_manual';
+
+    private const NOMOR_BELUM_ADA = '[Nomor keluar setelah disetujui]';
+
     public function __construct(
         private readonly NomorSuratService $nomorSuratService,
         private readonly PengaturanInstansiService $instansiService,
@@ -190,6 +196,9 @@ class SuratGeneratorService
         ])->render();
     }
 
+    /**
+     * Menyimpan surat baru, atau memperbarui $lama (draf, pengajuan yang menunggu, atau yang ditolak).
+     */
     public function createAndArchive(
         User $user,
         TemplateSurat $template,
@@ -197,10 +206,12 @@ class SuratGeneratorService
         Carbon $tanggalSurat,
         ?string $manualNomorSurat = null,
         ?int $pegawaiId = null,
-        ?string $requestedPaperSize = null
+        ?string $requestedPaperSize = null,
+        ?RiwayatSurat $lama = null,
+        bool $draf = false
     ): RiwayatSurat {
-        $instansi = $this->instansiService->get();
         $normalizedInput = $this->normalizeSubmittedInput($template, $inputData);
+        $instansi = $this->instansiService->get();
         $ukuranKertas = $this->resolvePaperSize($template, $instansi, $requestedPaperSize);
         $needsApproval = $instansi->wajib_persetujuan_admin && ! $user->isAdmin();
 
@@ -213,34 +224,49 @@ class SuratGeneratorService
             $manualNomorSurat,
             $pegawaiId,
             $ukuranKertas,
-            $needsApproval
+            $needsApproval,
+            $lama,
+            $draf
         ) {
-            if ($needsApproval) {
+            $lama = $lama ? $this->ambilYangBisaDiubah($lama, $user) : null;
+
+            if ($draf) {
                 $nomorUrut = 0;
-                $nomorSurat = 'PENGAJUAN-' . strtoupper($template->kode_surat) . '-' . Str::upper(Str::random(4));
-                $nomorDalamSurat = '[Menunggu Nomor Resmi TU]';
+                $nomorSurat = $lama?->isDraft() ? $lama->nomor_surat : 'DRAF-' . Str::upper(Str::random(6));
+                $nomorDalamSurat = self::NOMOR_BELUM_ADA;
+                $statusSurat = RiwayatSurat::STATUS_DRAF;
+                $pengaturanTerbit = null;
+                $disetujuiOleh = null;
+                $disetujuiPada = null;
+                if (trim((string) $manualNomorSurat) !== '') {
+                    $normalizedInput[self::KUNCI_NOMOR_MANUAL] = trim($manualNomorSurat);
+                }
+            } elseif ($needsApproval) {
+                $nomorUrut = 0;
+                $nomorSurat = $lama && ! $lama->isDraft()
+                    ? $lama->nomor_surat
+                    : 'PENGAJUAN-' . strtoupper($template->kode_surat) . '-' . Str::upper(Str::random(4));
+                $nomorDalamSurat = self::NOMOR_BELUM_ADA;
                 $statusSurat = RiwayatSurat::STATUS_MENUNGGU;
+                $pengaturanTerbit = null;
                 $disetujuiOleh = null;
                 $disetujuiPada = null;
             } else {
-                $previewNomor = $this->nomorSuratService->generatePreview($template, $instansi, $tanggalSurat);
-                $nomorSurat = $previewNomor['nomor_surat'];
-                $nomorUrut = $previewNomor['nomor_urut'];
-
-                if ($user->isAdmin() && $manualNomorSurat !== null && trim($manualNomorSurat) !== '') {
-                    $nomorSurat = trim($manualNomorSurat);
-                }
-
+                $this->nomorSuratService->kunciPenomoran();
+                $nomor = $this->nomorSuratService->tentukan($template, $instansi, $tanggalSurat, $user->isAdmin() ? $manualNomorSurat : null);
+                $nomorSurat = $nomor['nomor_surat'];
+                $nomorUrut = $nomor['nomor_urut'];
                 $nomorDalamSurat = $nomorSurat;
                 $statusSurat = RiwayatSurat::STATUS_DISETUJUI;
+                $pengaturanTerbit = $this->bekukanPengaturan($instansi, $template);
                 $disetujuiOleh = $user->id;
                 $disetujuiPada = now();
             }
 
             $bodyHtml = $this->renderBodyHtml($template, $instansi, $normalizedInput, $nomorDalamSurat, $tanggalSurat);
-            $judulRingkas = $this->buildJudulRingkas($template, $normalizedInput);
+            $judulRingkas = Str::limit(Str::squish($this->buildJudulRingkas($template, $normalizedInput)), 190);
 
-            return RiwayatSurat::query()->create([
+            $kolom = [
                 'nomor_surat' => $nomorSurat,
                 'nomor_urut' => $nomorUrut,
                 'kode_surat' => strtoupper($template->kode_surat),
@@ -252,14 +278,72 @@ class SuratGeneratorService
                 'judul_ringkas' => $judulRingkas,
                 'data_input_json' => $normalizedInput,
                 'hasil_html' => $bodyHtml,
+                'pengaturan_terbit_json' => $pengaturanTerbit,
                 'tanggal_surat' => $tanggalSurat->toDateString(),
                 'ukuran_kertas' => $ukuranKertas,
                 'status_surat' => $statusSurat,
                 'disetujui_oleh' => $disetujuiOleh,
                 'disetujui_pada' => $disetujuiPada,
-                'kode_verifikasi' => Str::upper(Str::random(12)),
-            ]);
+                'catatan_persetujuan' => null,
+            ];
+
+            if ($lama) {
+                $lama->update($kolom);
+
+                return $lama;
+            }
+
+            return RiwayatSurat::query()->create($kolom + ['kode_verifikasi' => Str::upper(Str::random(12))]);
         });
+    }
+
+    /** Admin bisa menyetujui pengajuan saat pegawai masih mengubahnya, jadi statusnya dibaca ulang setelah dikunci. */
+    private function ambilYangBisaDiubah(RiwayatSurat $riwayat, User $user): RiwayatSurat
+    {
+        $surat = RiwayatSurat::query()->lockForUpdate()->findOrFail($riwayat->id);
+
+        if (! $surat->bisaDiubahOleh($user)) {
+            throw ValidationException::withMessages([
+                'status_surat' => 'Surat ini sudah terbit dengan nomor ' . $surat->nomor_surat . ', jadi isinya tidak bisa diubah lagi.',
+            ]);
+        }
+
+        return $surat;
+    }
+
+    /**
+     * Nama contoh dalam kurung siku tidak ikut dibekukan, supaya terisi setelah pejabatnya diatur.
+     *
+     * @return array{instansi: array<string, mixed>, template: array<string, mixed>}
+     */
+    public function bekukanPengaturan(PengaturanInstansi $instansi, TemplateSurat $template): array
+    {
+        return [
+            'instansi' => array_filter(
+                $instansi->only(PengaturanInstansi::KOLOM_NASKAH),
+                static fn (mixed $nilai): bool => ! PengaturanInstansi::teksContoh($nilai)
+            ),
+            'template' => $template->only(TemplateSurat::KOLOM_NASKAH),
+        ];
+    }
+
+    /**
+     * Surat terbit memakai kop, pejabat, dan bentuk naskah saat diterbitkan. Surat lain mengikuti pengaturan terbaru.
+     *
+     * @return array{0: PengaturanInstansi, 1: TemplateSurat}
+     */
+    public function pengaturanUntuk(RiwayatSurat $riwayat): array
+    {
+        $instansi = $this->instansiService->get();
+        $template = $riwayat->template;
+        $beku = $riwayat->isApproved() ? $riwayat->pengaturan_terbit_json : null;
+
+        if ($beku) {
+            $instansi = (clone $instansi)->forceFill($beku['instansi'] ?? []);
+            $template = (clone $template)->forceFill($beku['template'] ?? []);
+        }
+
+        return [$instansi, $template];
     }
 
     public function extractDuplicatePayload(RiwayatSurat $riwayat): array

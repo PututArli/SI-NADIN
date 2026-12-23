@@ -5,22 +5,25 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Pegawai;
 use App\Services\PegawaiService;
+use App\Services\Security\SecurityAuditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PegawaiController extends Controller
 {
     public function __construct(
-        private readonly PegawaiService $pegawaiService
+        private readonly PegawaiService $pegawaiService,
+        private readonly SecurityAuditService $auditService
     ) {
     }
 
     public function index(Request $request): View
     {
-        $search = $request->string('search')->toString();
-        $unitKerja = $request->string('unit_kerja')->toString();
+        $search = $this->saringan($request, 'search');
+        $unitKerja = $this->saringan($request, 'unit_kerja');
 
         return view('admin.pegawai.index', [
             'pegawaiList' => $this->pegawaiService->paginate($search, $unitKerja),
@@ -41,11 +44,12 @@ class PegawaiController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $this->validatePayload($request);
-        $this->pegawaiService->create($validated);
+        $pegawai = $this->pegawaiService->create($validated);
+        $this->auditService->record('pegawai_created', $request, ['pegawai_id' => $pegawai->id, 'objek' => $pegawai->nama]);
 
         return redirect()
             ->route('admin.pegawai.index')
-            ->with('status', 'Data pegawai baru berhasil ditambahkan.');
+            ->with('status', 'Data ' . $pegawai->nama . ' ditambahkan.');
     }
 
     public function edit(Pegawai $pegawai): View
@@ -59,42 +63,45 @@ class PegawaiController extends Controller
     public function update(Request $request, Pegawai $pegawai): RedirectResponse
     {
         $validated = $this->validatePayload($request, $pegawai->id);
+
+        if (! $validated['status_aktif'] && $pegawai->id === $request->user()->pegawai_id) {
+            throw ValidationException::withMessages([
+                'status_aktif' => 'Data pegawai ini terhubung dengan akun Anda. Jika dinonaktifkan, Anda langsung keluar dan tidak bisa masuk lagi.',
+            ]);
+        }
+
         $this->pegawaiService->update($pegawai, $validated);
+        $this->auditService->record('pegawai_updated', $request, [
+            'pegawai_id' => $pegawai->id,
+            'status_aktif' => $validated['status_aktif'],
+            'objek' => $validated['nama'],
+        ]);
 
         return redirect()
             ->route('admin.pegawai.index')
-            ->with('status', 'Data pegawai berhasil diperbarui.');
+            ->with('status', 'Data ' . $validated['nama'] . ' diperbarui.');
     }
 
-    public function destroy(Pegawai $pegawai): RedirectResponse
+    public function destroy(Request $request, Pegawai $pegawai): RedirectResponse
     {
-        $this->pegawaiService->delete($pegawai);
+        if (! $this->pegawaiService->delete($pegawai)) {
+            return redirect()
+                ->route('admin.pegawai.index')
+                ->with('error', $pegawai->nama . ' memiliki akun masuk, jadi datanya tidak bisa dihapus. Nonaktifkan lewat tombol Ubah agar akunnya tidak bisa dipakai lagi.');
+        }
+
+        $this->auditService->record('pegawai_deleted', $request, ['pegawai_id' => $pegawai->id, 'objek' => $pegawai->nama]);
 
         return redirect()
             ->route('admin.pegawai.index')
-            ->with('status', 'Data pegawai berhasil dihapus.');
+            ->with('status', 'Data ' . $pegawai->nama . ' dihapus.');
     }
 
     private function validatePayload(Request $request, ?int $ignoreId = null): array
     {
-        $validated = $request->validate([
-            'nip' => ['required', 'string', 'max:50', Rule::unique('pegawai', 'nip')->ignore($ignoreId)],
-            'nama' => ['required', 'string', 'max:150'],
-            'pangkat_golongan' => ['required', 'string', 'max:100'],
-            'jabatan' => ['required', 'string', 'max:150'],
-            'unit_kerja' => ['required', 'string', 'max:150'],
-            'email' => ['nullable', 'email', 'max:150'],
-            'telepon' => ['nullable', 'string', 'max:30'],
-            'status_aktif' => ['nullable', 'boolean'],
-        ], [
-            'nip.required' => 'NIP wajib diisi.',
-            'nip.unique' => 'NIP sudah terdaftar pada pegawai lain.',
-            'nama.required' => 'Nama lengkap pegawai wajib diisi.',
-            'pangkat_golongan.required' => 'Pangkat atau golongan wajib diisi.',
-            'jabatan.required' => 'Jabatan wajib diisi.',
-            'unit_kerja.required' => 'Unit kerja wajib diisi.',
-            'email.email' => 'Format email tidak valid.',
-        ]);
+        $aturan = PegawaiService::aturan();
+        $aturan['nip'][] = Rule::unique('pegawai', 'nip')->ignore($ignoreId);
+        $validated = $request->validate($aturan, PegawaiService::pesan());
 
         $validated['status_aktif'] = $request->boolean('status_aktif');
 

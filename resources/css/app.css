@@ -2,8 +2,7 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
+@source '../views';
 
 @theme {
     --font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -15,6 +14,7 @@
         color: #111827;
         background-color: #FAFAFA;
         scroll-behavior: smooth;
+        scrollbar-gutter: stable;
         color-scheme: light;
     }
 
@@ -209,6 +209,10 @@
         border-color: #52525B;
     }
 
+    .btn-secondary:active:not(:disabled) {
+        background-color: #E4E4E7;
+    }
+
     html.dark .btn-secondary {
         border-color: #64748B;
         background-color: #1C2534;
@@ -218,6 +222,47 @@
     html.dark .btn-secondary:hover:not(:disabled) {
         background-color: #243044;
         border-color: #94A3B8;
+    }
+
+    html.dark .btn-secondary:active:not(:disabled) {
+        background-color: #334155;
+    }
+
+    .btn-danger {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 42px;
+        padding: 0.5rem 1rem;
+        border-radius: 0.5rem;
+        border: 1px solid #B91C1C;
+        background-color: #FFFFFF;
+        color: #B91C1C;
+        font-size: 0.875rem;
+        font-weight: 600;
+        transition: background-color 120ms ease;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+        background-color: #FEF2F2;
+    }
+
+    .btn-danger:active:not(:disabled) {
+        background-color: #FEE2E2;
+    }
+
+    html.dark .btn-danger {
+        border-color: #FCA5A5;
+        background-color: #1C2534;
+        color: #FCA5A5;
+    }
+
+    html.dark .btn-danger:hover:not(:disabled) {
+        background-color: #2C1519;
+    }
+
+    html.dark .btn-danger:active:not(:disabled) {
+        background-color: #451A1F;
     }
 
     .btn-ghost {
@@ -233,16 +278,209 @@
         transition: background-color 120ms ease;
     }
 
-    .btn-ghost:hover:not(:disabled) {
+    :is(a, button).btn-ghost:hover:not(:disabled) {
         background-color: #F4F4F5;
+    }
+
+    :is(a, button).btn-ghost:active:not(:disabled) {
+        background-color: #E4E4E7;
+    }
+
+    .btn-ghost:disabled {
+        opacity: 0.5;
     }
 
     html.dark .btn-ghost {
         color: #E2E8F0;
     }
 
-    html.dark .btn-ghost:hover:not(:disabled) {
+    html.dark :is(a, button).btn-ghost:hover:not(:disabled) {
         background-color: #243044;
+    }
+
+    html.dark :is(a, button).btn-ghost:active:not(:disabled) {
+        background-color: #334155;
+    }
+
+    .halaman-aktif,
+    html.dark .halaman-aktif {
+        background-color: #1E3A5F;
+        color: #FFFFFF;
+    }
+
+    /* Tautan yang berdiri sendiri sebagai aksi, bukan tautan di tengah kalimat. */
+    .tautan-aksi {
+        display: inline-flex;
+        align-items: center;
+        min-height: 28px;
+        color: #1E3A5F;
+        font-size: 0.875rem;
+        font-weight: 600;
+        text-align: left;
+    }
+
+    .tautan-aksi:hover {
+        text-decoration: underline;
+    }
+
+    .tautan-aksi:active {
+        color: #0F1F34;
+    }
+
+    html.dark .tautan-aksi {
+        color: #93C5FD;
+    }
+
+    html.dark .tautan-aksi:active {
+        color: #DBEAFE;
+    }
+
+    .daftar-rincian {
+        font-size: 0.875rem;
+    }
+
+    .daftar-rincian > div {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.625rem 0;
+        border-bottom: 1px solid #E5E7EB;
+    }
+
+    .daftar-rincian > div:last-child {
+        border-bottom: 0;
+    }
+
+    .daftar-rincian dt {
+        flex-shrink: 0;
+        color: #52525B;
+    }
+
+    .daftar-rincian dd {
+        min-width: 0;
+        color: #111827;
+        text-align: right;
+        overflow-wrap: break-word;
+    }
+
+    html.dark .daftar-rincian > div {
+        border-bottom-color: #263245;
+    }
+
+    html.dark .daftar-rincian dt {
+        color: #94A3B8;
+    }
+
+    html.dark .daftar-rincian dd {
+        color: #F1F5F9;
+    }
+
+    .field-check {
+        display: flex;
+        align-items: center;
+        min-height: 32px;
+        gap: 0.625rem;
+        color: #111827;
+        font-size: 0.875rem;
+    }
+
+    .field-check input {
+        flex: none;
+        width: 1.125rem;
+        height: 1.125rem;
+        accent-color: #1E3A5F;
+    }
+
+    html.dark .field-check {
+        color: #F1F5F9;
+    }
+
+    html.dark .field-check input {
+        accent-color: #60A5FA;
+    }
+
+    .field-file {
+        display: block;
+        width: 100%;
+        color: #52525B;
+        font-size: 0.875rem;
+    }
+
+    .field-file::file-selector-button {
+        min-height: 42px;
+        margin-right: 0.75rem;
+        padding: 0.375rem 0.875rem;
+        border: 1px solid #8B929E;
+        border-radius: 0.5rem;
+        background-color: #FFFFFF;
+        color: #111827;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .field-file::file-selector-button:hover {
+        background-color: #F4F4F5;
+    }
+
+    html.dark .field-file {
+        color: #94A3B8;
+    }
+
+    html.dark .field-file::file-selector-button {
+        border-color: #64748B;
+        background-color: #1C2534;
+        color: #F1F5F9;
+    }
+
+    html.dark .field-file::file-selector-button:hover {
+        background-color: #243044;
+    }
+
+    .chip {
+        display: inline-flex;
+        align-items: center;
+        min-height: 32px;
+        padding: 0.125rem 0.625rem;
+        border: 1px solid #8B929E;
+        border-radius: 0.375rem;
+        background-color: #FFFFFF;
+        color: #111827;
+        font-size: 0.75rem;
+        font-weight: 500;
+    }
+
+    .chip:hover {
+        border-color: #1E3A5F;
+        background-color: #F4F4F5;
+    }
+
+    .chip:active {
+        background-color: #E4E4E7;
+    }
+
+    html.dark .chip {
+        border-color: #64748B;
+        background-color: #1C2534;
+        color: #F1F5F9;
+    }
+
+    html.dark .chip:hover {
+        border-color: #93C5FD;
+        background-color: #243044;
+    }
+
+    html.dark .chip:active {
+        background-color: #334155;
+    }
+
+    .field-input[aria-invalid='true'],
+    .field-select[aria-invalid='true'],
+    .field-textarea[aria-invalid='true'] {
+        border-color: #B91C1C;
+    }
+
+    html.dark :is(.field-input, .field-select, .field-textarea)[aria-invalid='true'] {
+        border-color: #FCA5A5;
     }
 
     /* Aksi sejenis disatukan dalam satu bingkai agar tombol utama tetap paling menonjol. */
@@ -250,7 +488,7 @@
         display: inline-flex;
         align-items: stretch;
         overflow: hidden;
-        border: 1px solid #C4C8D0;
+        border: 1px solid #8B929E;
         border-radius: 0.5rem;
         background-color: #FFFFFF;
         color: #111827;
@@ -307,14 +545,33 @@
     @media (max-width: 1023px) {
         .btn-primary,
         .btn-secondary,
+        .btn-danger,
         .btn-ghost,
-        .btn-group > * {
+        .btn-group > *,
+        .tautan-aksi,
+        .field-check,
+        .chip,
+        .field-file::file-selector-button {
             min-height: 44px;
+        }
+
+        .btn-ghost,
+        .chip {
+            min-width: 44px;
+            justify-content: center;
+        }
+
+        /* Safari di iPhone memperbesar halaman saat isian berhuruf di bawah 16px disentuh. */
+        .field-input,
+        .field-select,
+        .field-textarea {
+            min-height: 44px;
+            font-size: 1rem;
         }
     }
 
     html.dark .btn-group {
-        border-color: #475569;
+        border-color: #64748B;
         background-color: #1C2534;
         color: #F1F5F9;
     }
@@ -340,6 +597,240 @@
         background-color: #1E3A5F;
         color: #FFFFFF;
     }
+
+    .dialog-app {
+        width: min(28rem, calc(100vw - 2rem));
+        margin: auto;
+        padding: 0;
+        border: 1px solid #D4D4D8;
+        border-radius: 0.75rem;
+        background-color: #FFFFFF;
+        color: #111827;
+        box-shadow: 0 16px 48px rgba(17, 24, 39, 0.24);
+    }
+
+    .dialog-app::backdrop {
+        background-color: rgba(17, 24, 39, 0.5);
+    }
+
+    .dialog-badan {
+        padding: 1.5rem;
+    }
+
+    .dialog-judul {
+        font-size: 1rem;
+        font-weight: 700;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+    }
+
+    .dialog-isi {
+        margin-top: 0.5rem;
+        color: #52525B;
+        font-size: 0.875rem;
+        line-height: 1.55;
+        overflow-wrap: anywhere;
+    }
+
+    .dialog-aksi {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 0.625rem;
+        margin-top: 1.5rem;
+    }
+
+    @media (max-width: 479px) {
+        .dialog-aksi > * {
+            flex: 1 1 100%;
+        }
+    }
+
+    html.dark .dialog-app {
+        border-color: #334155;
+        background-color: #161D29;
+        color: #F1F5F9;
+    }
+
+    html.dark .dialog-app::backdrop {
+        background-color: rgba(0, 0, 0, 0.65);
+    }
+
+    html.dark .dialog-isi {
+        color: #94A3B8;
+    }
+
+    .toast-wadah {
+        position: fixed;
+        z-index: 60;
+        right: 1rem;
+        bottom: calc(1rem + env(safe-area-inset-bottom));
+        left: 1rem;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 0.625rem;
+        pointer-events: none;
+    }
+
+    .toast {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        width: min(26rem, 100%);
+        padding: 0.625rem 0.625rem 0.625rem 1rem;
+        border: 1px solid #15803D;
+        border-radius: 0.625rem;
+        background-color: #FFFFFF;
+        color: #111827;
+        box-shadow: 0 8px 28px rgba(17, 24, 39, 0.18);
+        pointer-events: auto;
+        animation: toast-masuk 160ms ease-out;
+    }
+
+    .toast-isi {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 0.875rem;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+    }
+
+    html.dark .toast {
+        border-color: #22C55E;
+        background-color: #1C2534;
+        color: #F1F5F9;
+    }
+
+    @keyframes toast-masuk {
+        from {
+            opacity: 0;
+            transform: translateY(0.5rem);
+        }
+    }
+
+    .menu-turun {
+        position: absolute;
+        z-index: 40;
+        top: calc(100% + 0.25rem);
+        min-width: 14rem;
+        padding: 0.375rem;
+        border: 1px solid #D4D4D8;
+        border-radius: 0.625rem;
+        background-color: #FFFFFF;
+        box-shadow: 0 8px 28px rgba(17, 24, 39, 0.14);
+    }
+
+    html.dark .menu-turun {
+        border-color: #334155;
+        background-color: #161D29;
+    }
+
+    .butir-menu {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        min-height: 40px;
+        padding: 0.375rem 0.75rem;
+        border-radius: 0.375rem;
+        color: #111827;
+        font-size: 0.875rem;
+        font-weight: 500;
+        text-align: left;
+    }
+
+    .butir-menu:hover {
+        background-color: #F4F4F5;
+    }
+
+    .butir-menu:active {
+        background-color: #E4E4E7;
+    }
+
+    .butir-menu[aria-current='page'],
+    .butir-menu[aria-current='page']:hover {
+        background-color: #1E3A5F;
+        color: #FFFFFF;
+        font-weight: 600;
+    }
+
+    html.dark .butir-menu {
+        color: #F1F5F9;
+    }
+
+    html.dark .butir-menu:not([aria-current='page']):hover {
+        background-color: #243044;
+    }
+
+    html.dark .butir-menu:not([aria-current='page']):active {
+        background-color: #334155;
+    }
+
+    .lencana-angka {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 1.25rem;
+        height: 1.25rem;
+        padding: 0 0.375rem;
+        border-radius: 0.625rem;
+        background-color: #B91C1C;
+        color: #FFFFFF;
+        font-size: 0.6875rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .lencana-angka[hidden] {
+        display: none;
+    }
+
+    @media (max-width: 1023px) {
+        .butir-menu {
+            min-height: 44px;
+        }
+    }
+}
+
+.khusus-desktop {
+    display: none;
+}
+
+/* Ponsel tegak dibatasi lebarnya, ponsel rebah dibatasi tingginya. Tablet dan komputer tidak terkena. */
+@media screen and (hover: none) and (pointer: coarse) and (max-width: 639px),
+    screen and (hover: none) and (pointer: coarse) and (max-height: 500px) {
+    body:has(> .khusus-desktop) > :not(.khusus-desktop, .toast-wadah) {
+        display: none !important;
+    }
+
+    .khusus-desktop {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding: 1.5rem 1rem;
+    }
+}
+
+.khusus-desktop-isi {
+    display: grid;
+    gap: 1.25rem;
+    width: 100%;
+    max-width: 26rem;
+    padding: 1.5rem;
+    border: 1px solid #E5E7EB;
+    border-radius: 0.75rem;
+    background-color: #FFFFFF;
+}
+
+html.dark .khusus-desktop-isi {
+    border-color: #263245;
+    background-color: #161D29;
+}
+
+html:has(dialog.dialog-app[open]) {
+    overflow: hidden;
 }
 
 html.dark body {
@@ -371,6 +862,14 @@ html.dark .bg-neutral-100 {
 html.dark .hover\:bg-neutral-50\/70:hover,
 html.dark .hover\:bg-neutral-100:hover {
     background-color: #243044;
+}
+
+html.dark .hover\:text-\[\#111827\]:hover {
+    color: #F1F5F9;
+}
+
+html.dark .penanda-menu {
+    background-color: #93C5FD;
 }
 
 html.dark .border-neutral-200,
@@ -462,6 +961,77 @@ html.dark code {
 
 [x-cloak] {
     display: none !important;
+}
+
+/* Di wadah sempit tiap baris tabel menjadi kartu, supaya isinya terbaca tanpa menggeser ke samping. */
+.tabel-wadah {
+    container-type: inline-size;
+}
+
+@container (max-width: 52rem) {
+    .tabel-tumpuk,
+    .tabel-tumpuk tbody {
+        display: block;
+    }
+
+    .tabel-tumpuk thead {
+        display: none;
+    }
+
+    .tabel-tumpuk tr {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+        gap: 0.5rem 1.5rem;
+        padding: 1rem 1.25rem;
+    }
+
+    .tabel-tumpuk td {
+        display: block;
+        width: auto;
+        min-width: 0;
+        padding: 0;
+        text-align: left;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .tabel-tumpuk td:not([data-label]) {
+        grid-column: 1 / -1;
+    }
+
+    .tabel-tumpuk td[data-label] {
+        display: grid;
+        grid-template-columns: 7rem minmax(0, 1fr);
+        gap: 0.5rem;
+        align-items: baseline;
+    }
+
+    .tabel-tumpuk td[data-label]::before {
+        content: attr(data-label);
+        color: #52525B;
+        font-family: var(--font-sans);
+        font-size: 0.75rem;
+        font-weight: 500;
+    }
+
+    html.dark .tabel-tumpuk td[data-label]::before {
+        color: #94A3B8;
+    }
+
+    .tabel-tumpuk .baris-aksi {
+        justify-content: flex-start;
+        margin-left: -0.625rem;
+    }
+}
+
+.bingkai-editor:focus-within {
+    border-color: #1E3A5F;
+    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.2);
+}
+
+html.dark .bingkai-editor:focus-within {
+    border-color: #93C5FD;
+    box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.3);
 }
 
 .kop-motif-rule {

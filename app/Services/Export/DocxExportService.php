@@ -4,7 +4,6 @@ namespace App\Services\Export;
 
 use App\Models\PengaturanInstansi;
 use App\Models\RiwayatSurat;
-use App\Services\PengaturanInstansiService;
 use App\Services\SuratGeneratorService;
 use DOMDocument;
 use DOMElement;
@@ -25,7 +24,6 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class DocxExportService
 {
     public function __construct(
-        private readonly PengaturanInstansiService $instansiService,
         private readonly SuratGeneratorService $generatorService
     ) {
     }
@@ -43,8 +41,7 @@ class DocxExportService
     public function generateTempFile(RiwayatSurat $riwayat): string
     {
         $riwayat->loadMissing(['template', 'pegawai', 'user']);
-        $instansi = $this->instansiService->get();
-        $template = $riwayat->template;
+        [$instansi, $template] = $this->generatorService->pengaturanUntuk($riwayat);
         $ukuranKertas = $this->generatorService->resolvePaperSize($template, $instansi, $riwayat->ukuran_kertas);
 
         if (! class_exists(\ZipArchive::class)) {
@@ -321,6 +318,13 @@ class DocxExportService
             }
         }
 
+        // Garis di bawah tabel pada template, misalnya pemisah kepala Nota Dinas dan isinya.
+        if (isset($row) && preg_match('/border-bottom\s*:\s*\d*\.?\d+px\s+solid/i', $tableNode->getAttribute('style'))) {
+            foreach ($row->getCells() as $cell) {
+                $cell->getStyle()->setBorderBottomSize(6)->setBorderBottomColor('000000');
+            }
+        }
+
         $this->appendJarak($container, 100);
     }
 
@@ -521,7 +525,7 @@ class DocxExportService
             ['spaceAfter' => 20, 'lineHeight' => 1.1, 'borderTopSize' => 6, 'borderTopColor' => '64748B']
         );
         $footer->addText(
-            'Laman: lampung.kemenkum.go.id' . ($riwayat->kode_verifikasi ? ' | Kode Verifikasi: ' . $riwayat->kode_verifikasi : ''),
+            'Cek keaslian di ' . route('verifikasi') . ' dengan kode ' . $riwayat->kode_verifikasi,
             ['size' => 7, 'color' => '475569'],
             ['spaceAfter' => 0, 'lineHeight' => 1.1]
         );

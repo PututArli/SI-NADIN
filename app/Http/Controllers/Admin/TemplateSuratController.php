@@ -5,25 +5,28 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\TemplateSurat;
 use App\Services\PengaturanInstansiService;
+use App\Services\Security\SecurityAuditService;
 use App\Services\TemplateSuratService;
 use App\Support\BentukNaskah;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class TemplateSuratController extends Controller
 {
     public function __construct(
         private readonly TemplateSuratService $templateService,
-        private readonly PengaturanInstansiService $instansiService
+        private readonly PengaturanInstansiService $instansiService,
+        private readonly SecurityAuditService $auditService
     ) {
     }
 
     public function index(Request $request): View
     {
-        $search = $request->string('search')->toString();
-        $kategori = $request->string('kategori')->toString();
+        $search = $this->saringan($request, 'search');
+        $kategori = $this->saringan($request, 'kategori');
 
         return view('admin.template.index', [
             'templates' => $this->templateService->paginateForAdmin($search, $kategori),
@@ -66,11 +69,12 @@ class TemplateSuratController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $this->validatePayload($request);
-        $this->templateService->create($validated);
+        $template = $this->templateService->create($validated);
+        $this->auditService->record('template_created', $request, ['template_id' => $template->id, 'objek' => $template->nama_template]);
 
         return redirect()
             ->route('admin.template.index')
-            ->with('status', 'Template surat baru berhasil ditambahkan.');
+            ->with('status', 'Template ' . $template->nama_template . ' ditambahkan.');
     }
 
     public function edit(TemplateSurat $template): View
@@ -86,38 +90,49 @@ class TemplateSuratController extends Controller
     public function update(Request $request, TemplateSurat $template): RedirectResponse
     {
         $validated = $this->validatePayload($request, $template->id);
-        $this->templateService->update($template, $validated);
+        $updated = $this->templateService->update($template, $validated);
+        $this->auditService->record('template_updated', $request, ['template_id' => $template->id, 'objek' => $updated->nama_template]);
 
         return redirect()
             ->route('admin.template.index')
-            ->with('status', 'Template surat berhasil diperbarui.');
+            ->with('status', 'Template ' . $updated->nama_template . ' diperbarui.');
     }
 
-    public function toggleStatus(TemplateSurat $template): RedirectResponse
+    public function toggleStatus(Request $request, TemplateSurat $template): RedirectResponse
     {
         $updated = $this->templateService->toggleStatus($template);
+        $this->auditService->record('template_toggled', $request, [
+            'template_id' => $template->id,
+            'status_aktif' => $updated->status_aktif,
+            'objek' => $updated->nama_template . ($updated->status_aktif ? ' (diaktifkan)' : ' (dinonaktifkan)'),
+        ]);
         $pesan = $updated->status_aktif
-            ? 'Template surat diaktifkan kembali.'
-            : 'Template surat dinonaktifkan dari katalog pegawai.';
+            ? $updated->nama_template . ' tampil lagi di katalog.'
+            : $updated->nama_template . ' tidak lagi tampil di katalog.';
 
         return redirect()
             ->route('admin.template.index')
             ->with('status', $pesan);
     }
 
-    public function destroy(TemplateSurat $template): RedirectResponse
+    public function destroy(Request $request, TemplateSurat $template): RedirectResponse
     {
         $deleted = $this->templateService->delete($template);
 
         if (! $deleted) {
             return redirect()
                 ->route('admin.template.index')
-                ->with('error', 'Template tidak dapat dihapus karena sudah dipakai pada arsip surat. Nonaktifkan template jika tidak ingin digunakan lagi.');
+                ->with('error', $template->nama_template . ' sudah dipakai surat di arsip atau Surat Terhapus, jadi tidak bisa dihapus. Nonaktifkan supaya tidak tampil di katalog.');
         }
+
+        $this->auditService->record('template_deleted', $request, [
+            'template_id' => $template->id,
+            'objek' => $template->nama_template,
+        ]);
 
         return redirect()
             ->route('admin.template.index')
-            ->with('status', 'Template surat berhasil dihapus.');
+            ->with('status', 'Template ' . $template->nama_template . ' dihapus.');
     }
 
     private function validatePayload(Request $request, ?int $ignoreId = null): array
@@ -130,7 +145,7 @@ class TemplateSuratController extends Controller
             'deskripsi' => ['nullable', 'string', 'max:1000'],
             'isi_template_html' => ['required', 'string'],
             'skema_form_json' => ['required', 'string'],
-            'format_nomor_override' => ['nullable', 'string', 'max:120'],
+            'format_nomor_override' => ['nullable', 'string', 'max:120', 'regex:/\{\{nomor_urut\}\}/'],
             'ukuran_kertas_override' => ['nullable', 'in:A4,F4'],
             'tampilkan_kop' => ['nullable', 'boolean'],
             'tampilkan_ttd' => ['nullable', 'boolean'],
@@ -143,11 +158,17 @@ class TemplateSuratController extends Controller
             'nama_template.required' => 'Nama template wajib diisi.',
             'kategori.required' => 'Kategori template wajib diisi.',
             'isi_template_html.required' => 'Isi template surat wajib diisi.',
+            'format_nomor_override.regex' => 'Pola nomor khusus harus memuat {{nomor_urut}}, supaya setiap surat mendapat nomor berbeda.',
         ]);
 
         $decodedSchema = json_decode($validated['skema_form_json'], true);
         if (! is_array($decodedSchema)) {
             $decodedSchema = [];
+        }
+
+        $masalah = $this->templateService->periksaKolom($decodedSchema, $validated['isi_template_html']);
+        if ($masalah !== []) {
+            throw ValidationException::withMessages(['skema_form_json' => $masalah]);
         }
 
         $validated['skema_form_json'] = $decodedSchema;

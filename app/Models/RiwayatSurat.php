@@ -2,15 +2,22 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class RiwayatSurat extends Model
 {
+    use SoftDeletes;
+
+    public const STATUS_DRAF = 'draf';
     public const STATUS_MENUNGGU = 'menunggu_persetujuan';
     public const STATUS_DISETUJUI = 'disetujui';
     public const STATUS_DITOLAK = 'ditolak';
     public const STATUS_TERBIT = 'terbit';
+
+    public const STATUS_SUDAH_TERBIT = [self::STATUS_DISETUJUI, self::STATUS_TERBIT];
 
     protected $table = 'riwayat_surat';
 
@@ -26,6 +33,7 @@ class RiwayatSurat extends Model
         'judul_ringkas',
         'data_input_json',
         'hasil_html',
+        'pengaturan_terbit_json',
         'tanggal_surat',
         'ukuran_kertas',
         'status_surat',
@@ -34,12 +42,14 @@ class RiwayatSurat extends Model
         'catatan_persetujuan',
         'kode_verifikasi',
         'catatan',
+        'dihapus_oleh',
     ];
 
     protected function casts(): array
     {
         return [
             'data_input_json' => 'array',
+            'pengaturan_terbit_json' => 'array',
             'tanggal_surat' => 'date',
             'disetujui_pada' => 'datetime',
             'nomor_urut' => 'integer',
@@ -68,9 +78,30 @@ class RiwayatSurat extends Model
         return $this->belongsTo(User::class, 'disetujui_oleh');
     }
 
+    public function penghapus(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'dihapus_oleh');
+    }
+
+    /** Draf hanya milik pembuatnya, termasuk terhadap Admin. */
+    public function scopeTerlihatOleh(Builder $query, User $user): void
+    {
+        $query->where(function (Builder $sub) use ($user): void {
+            $sub->where('user_id', $user->id);
+            if ($user->isAdmin()) {
+                $sub->orWhere('status_surat', '!=', self::STATUS_DRAF);
+            }
+        });
+    }
+
+    public function isDraft(): bool
+    {
+        return $this->status_surat === self::STATUS_DRAF;
+    }
+
     public function isApproved(): bool
     {
-        return in_array($this->status_surat, [self::STATUS_DISETUJUI, self::STATUS_TERBIT], true);
+        return in_array($this->status_surat, self::STATUS_SUDAH_TERBIT, true);
     }
 
     public function isPending(): bool
@@ -83,11 +114,17 @@ class RiwayatSurat extends Model
         return $this->status_surat === self::STATUS_DITOLAK;
     }
 
+    public function bisaDiubahOleh(User $user): bool
+    {
+        return $this->user_id === $user->id && ! $this->isApproved();
+    }
+
     public function statusLabel(): string
     {
         return match ($this->status_surat) {
-            self::STATUS_MENUNGGU => 'Menunggu Persetujuan',
-            self::STATUS_DISETUJUI, self::STATUS_TERBIT => 'Disetujui & Terbit',
+            self::STATUS_DRAF => 'Draf',
+            self::STATUS_MENUNGGU => 'Menunggu persetujuan',
+            self::STATUS_DISETUJUI, self::STATUS_TERBIT => 'Terbit',
             self::STATUS_DITOLAK => 'Ditolak',
             default => ucfirst(str_replace('_', ' ', (string) $this->status_surat)),
         };

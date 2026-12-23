@@ -1,3 +1,4 @@
+@php($adaKaki = str_contains((string) $documentHtml, 'surat-doc-footer'))
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -7,7 +8,7 @@
     <style>
         @page {
             size: {{ $riwayat->ukuran_kertas === 'F4' ? '215mm 330mm' : 'A4 portrait' }};
-            margin: 20mm 20mm 25mm 30mm;
+            margin: 20mm 20mm {{ $adaKaki ? '12mm' : '25mm' }} 30mm;
         }
         * {
             box-sizing: border-box;
@@ -17,7 +18,7 @@
             padding: 0;
             background: #ECEEF2;
             color: #111827;
-            font-family: {!! $instansi->cssFontFamily($riwayat->template) !!};
+            font-family: {!! $fontNaskah !!};
             font-size: 12pt;
             line-height: 1.45;
         }
@@ -27,8 +28,9 @@
             z-index: 10;
             background: #FFFFFF;
             border-bottom: 1px solid #E5E7EB;
-            padding: 12px 24px;
+            padding: 10px 16px;
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
@@ -38,6 +40,7 @@
             font-size: 14px;
             font-weight: 600;
             color: #111827;
+            overflow-wrap: anywhere;
         }
         .print-toolbar-sub {
             font-size: 12px;
@@ -48,29 +51,50 @@
             align-items: center;
             gap: 8px;
         }
-        .btn-print-primary {
+        .btn-print-primary,
+        .btn-print-secondary {
+            display: inline-flex;
+            align-items: center;
+            min-height: 44px;
+            padding: 0 16px;
+            border: 1px solid #1E3A5F;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
             cursor: pointer;
-            border: none;
-            border-radius: 6px;
+        }
+        .btn-print-primary {
             background: #1E3A5F;
             color: #FFFFFF;
-            padding: 9px 16px;
-            font-size: 13px;
-            font-weight: 600;
+        }
+        .btn-print-primary:hover {
+            background: #162C48;
+        }
+        .btn-print-primary:active {
+            background: #0F1F34;
         }
         .btn-print-secondary {
-            cursor: pointer;
-            text-decoration: none;
-            border: 1px solid #8B929E;
-            border-radius: 6px;
+            border-color: #8B929E;
             background: #FFFFFF;
             color: #111827;
-            padding: 8px 14px;
-            font-size: 13px;
-            font-weight: 600;
+        }
+        .btn-print-secondary:hover {
+            background: #F4F4F5;
+        }
+        .btn-print-secondary:active {
+            background: #E4E4E7;
+        }
+        .btn-print-primary:focus-visible,
+        .btn-print-secondary:focus-visible,
+        .print-stage:focus-visible {
+            outline: 3px solid #1E3A5F;
+            outline-offset: 2px;
         }
         .print-stage {
             padding: 24px 16px 40px;
+            overflow-x: auto;
         }
         .print-paper {
             display: flex;
@@ -257,6 +281,9 @@
             font-size: 7pt;
             color: #475569;
         }
+        .print-ruang-kaki {
+            display: none;
+        }
         @media print {
             body {
                 background: #FFFFFF;
@@ -266,6 +293,7 @@
             }
             .print-stage {
                 padding: 0;
+                overflow: visible;
             }
             .print-paper {
                 width: auto;
@@ -274,26 +302,51 @@
                 padding: 0;
                 box-shadow: none;
             }
+            @if ($adaKaki)
+                /* Kaki surat menempel di bawah tiap halaman, seperti di PDF. Ruangnya dicadangkan lewat
+                   kaki tabel yang berulang, jadi isi tetap berhenti 25 mm (12 + 13) dari tepi kertas. */
+                .print-paper {
+                    display: table;
+                    width: 100%;
+                }
+                .print-ruang-kaki {
+                    display: table-footer-group;
+                    break-inside: avoid;
+                }
+                .print-ruang-kaki div {
+                    height: 13mm;
+                }
+                .surat-doc-footer {
+                    position: fixed;
+                    right: 0;
+                    bottom: 0;
+                    left: 0;
+                    margin: 0;
+                }
+            @endif
         }
     </style>
 </head>
 <body>
-    <div class="print-toolbar">
+    <header class="print-toolbar">
         <div>
-            <div class="print-toolbar-title">{{ $riwayat->nomor_surat }}</div>
+            <h1 class="print-toolbar-title" style="margin: 0;">{{ $riwayat->nomor_surat }}</h1>
             <div class="print-toolbar-sub">{{ $riwayat->template->nama_template }} ({{ $riwayat->ukuran_kertas }})</div>
         </div>
         <div class="print-actions">
             <a href="{{ route('arsip.show', $riwayat) }}" onclick="event.preventDefault(); location.replace(this.href)" class="btn-print-secondary">Kembali</a>
-            <button type="button" onclick="window.print()" class="btn-print-primary">Cetak Dokumen</button>
+            <button type="button" onclick="window.print()" class="btn-print-primary">Cetak</button>
         </div>
-    </div>
+    </header>
 
-    <div class="print-stage">
+    <main class="print-stage" tabindex="0" aria-label="Isi surat, bisa digulir">
         <div class="print-paper">
             {!! $documentHtml !!}
+            @if ($adaKaki)
+                <div class="print-ruang-kaki" aria-hidden="true"><div></div></div>
+            @endif
         </div>
-    </div>
+    </main>
 
     <script>
         window.addEventListener('load', function () {

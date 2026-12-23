@@ -8,7 +8,7 @@
             <tr>
                 <td style="width: 86px; vertical-align: middle; text-align: center;">
                     @if ($logoSrc)
-                        <img src="{{ $logoSrc }}" alt="Logo {{ $instansi->nama_instansi }}" class="surat-kop-logo">
+                        <img src="{{ $logoSrc }}" alt="Logo {{ $instansi->nama_instansi }}" width="76" height="83" class="surat-kop-logo">
                     @else
                         <div class="surat-kop-monogram">LOGO</div>
                     @endif
@@ -31,7 +31,7 @@
         @if ($dengan_logo)
             <div class="{{ $kop === 'logo_pihak' ? 'surat-kop-logo-kiri' : '' }}">
                 @if ($logoSrc)
-                    <img src="{{ $logoSrc }}" alt="Logo {{ $instansi->nama_instansi }}" class="surat-kop-logo">
+                    <img src="{{ $logoSrc }}" alt="Logo {{ $instansi->nama_instansi }}" width="76" height="83" class="surat-kop-logo">
                 @else
                     <div class="surat-kop-monogram">LOGO</div>
                 @endif

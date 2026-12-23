@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\PengaturanInstansiService;
+use App\Services\Security\SecurityAuditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -11,7 +12,8 @@ use Illuminate\View\View;
 class PengaturanInstansiController extends Controller
 {
     public function __construct(
-        private readonly PengaturanInstansiService $instansiService
+        private readonly PengaturanInstansiService $instansiService,
+        private readonly SecurityAuditService $auditService
     ) {
     }
 
@@ -33,7 +35,7 @@ class PengaturanInstansiController extends Controller
             'ukuran_kertas' => ['required', 'in:A4,F4'],
             'kode_wilayah' => ['required', 'string', 'max:30'],
             'font_dokumen' => ['required', 'in:Arial,Bookman Old Style,Times New Roman'],
-            'format_nomor_default' => ['required', 'string', 'max:120'],
+            'format_nomor_default' => ['required', 'string', 'max:120', 'regex:/\{\{nomor_urut\}\}/'],
             'nama_penandatangan' => ['required', 'string', 'max:150'],
             'nip_penandatangan' => ['nullable', 'string', 'max:50'],
             'jabatan_penandatangan' => ['required', 'string', 'max:150'],
@@ -49,27 +51,40 @@ class PengaturanInstansiController extends Controller
             'kota_instansi.required' => 'Nama kota instansi wajib diisi.',
             'kode_wilayah.required' => 'Kode wilayah wajib diisi.',
             'format_nomor_default.required' => 'Pola penomoran surat wajib diisi.',
+            'format_nomor_default.regex' => 'Pola nomor harus memuat {{nomor_urut}}, supaya setiap surat mendapat nomor berbeda.',
             'nama_penandatangan.required' => 'Nama penandatangan wajib diisi.',
             'jabatan_penandatangan.required' => 'Jabatan penandatangan wajib diisi.',
             'logo.image' => 'Logo harus berupa berkas gambar.',
             'logo.max' => 'Ukuran logo maksimal 2 MB.',
+            'logo.dimensions' => 'Lebar dan tinggi logo maksimal 2400 piksel.',
             'gambar_ttd.image' => 'Gambar tanda tangan harus berupa berkas gambar.',
             'gambar_ttd.max' => 'Ukuran gambar tanda tangan maksimal 2 MB.',
+            'gambar_ttd.dimensions' => 'Lebar dan tinggi gambar tanda tangan maksimal 2400 piksel.',
         ]);
 
         $validated['wajib_persetujuan_admin'] = $request->boolean('wajib_persetujuan_admin');
         unset($validated['logo'], $validated['hapus_logo'], $validated['gambar_ttd'], $validated['hapus_ttd']);
 
-        $this->instansiService->update(
+        $sebelum = $this->instansiService->get()->toArray();
+        $sesudah = $this->instansiService->update(
             $validated,
             $request->file('logo'),
             $request->boolean('hapus_logo'),
             $request->file('gambar_ttd'),
             $request->boolean('hapus_ttd')
-        );
+        )->toArray();
+        unset($sebelum['updated_at'], $sesudah['updated_at']);
+
+        $berubah = array_keys(array_diff_assoc($sesudah, $sebelum));
+        if ($berubah !== []) {
+            $this->auditService->record('instansi_updated', $request, [
+                'kolom' => $berubah,
+                'objek' => str_replace('_', ' ', implode(', ', $berubah)),
+            ]);
+        }
 
         return redirect()
             ->route('admin.instansi.edit')
-            ->with('status', 'Pengaturan kop surat, persetujuan, dan tanda tangan berhasil disimpan.');
+            ->with('status', 'Pengaturan disimpan dan berlaku untuk surat yang belum terbit.');
     }
 }

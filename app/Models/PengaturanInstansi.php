@@ -13,6 +13,22 @@ class PengaturanInstansi extends Model
     public const MODE_TTD_ELEKTRONIK = 'elektronik';
     public const DEFAULT_LOGO_PUBLIC_PATH = 'images/pengayoman.png';
 
+    /** Kolom yang tercetak di surat dan dibekukan saat surat terbit. */
+    public const KOLOM_NASKAH = [
+        'nama_instansi',
+        'sub_instansi',
+        'alamat',
+        'kontak',
+        'kota_instansi',
+        'logo',
+        'font_dokumen',
+        'nama_penandatangan',
+        'nip_penandatangan',
+        'jabatan_penandatangan',
+        'gambar_ttd',
+        'mode_ttd',
+    ];
+
     protected $table = 'pengaturan_instansi';
 
     protected $fillable = [
@@ -39,6 +55,17 @@ class PengaturanInstansi extends Model
         return [
             'wajib_persetujuan_admin' => 'boolean',
         ];
+    }
+
+    /** Isian bawaan yang belum diganti ditulis dalam kurung siku, misalnya "[Nama Kepala Kantor Wilayah]". */
+    public static function teksContoh(mixed $nilai): bool
+    {
+        return is_string($nilai) && preg_match('/^\[.*\]$/u', trim($nilai)) === 1;
+    }
+
+    public function penandatanganBelumDiisi(): bool
+    {
+        return self::teksContoh($this->nama_penandatangan);
     }
 
     public function logoUrl(): ?string

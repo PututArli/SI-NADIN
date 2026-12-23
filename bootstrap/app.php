@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\NavigasiFormulir;
 use App\Http\Middleware\PreventBackHistory;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\WajibGantiSandi;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -28,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'admin' => EnsureAdmin::class,
             'active.account' => EnsureAccountActive::class,
+            'ganti.sandi' => WajibGantiSandi::class,
             'no.cache' => PreventBackHistory::class,
         ]);
     })
@@ -43,7 +45,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return redirect()
                 ->guest(route('login'))
-                ->with('status', 'Silakan masuk terlebih dahulu untuk mengakses halaman tersebut.');
+                ->with('status', 'Masuk dulu untuk membuka halaman itu.');
         });
 
         $exceptions->render(function (TokenMismatchException $e, Request $request) {
@@ -53,6 +55,6 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return redirect()
                 ->route('login')
-                ->withErrors(['email' => 'Sesi formulir telah kedaluwarsa. Silakan masuk atau ulangi kembali.']);
+                ->withErrors(['email' => 'Halaman tadi terlalu lama terbuka. Masuk lagi, lalu ulangi.']);
         });
     })->create();

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Services\Security\SecurityAuditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,12 +18,8 @@ class AuthController extends Controller
     ) {
     }
 
-    public function showLogin(): View|RedirectResponse
+    public function showLogin(): View
     {
-        if (Auth::check()) {
-            return redirect()->route('dashboard');
-        }
-
         return view('auth.login');
     }
 
@@ -46,60 +43,56 @@ class AuthController extends Controller
                 'retry_after' => $seconds,
             ]);
 
-            return back()
-                ->withInput($request->only('email', 'remember'))
-                ->withErrors(['email' => 'Terlalu banyak percobaan masuk. Silakan coba lagi dalam ' . $seconds . ' detik.']);
+            return $this->gagal($request, 'Terlalu banyak percobaan masuk. Coba lagi dalam ' . $seconds . ' detik.');
         }
 
-        $remember = $request->boolean('remember');
-
-        if (! Auth::attempt($credentials, $remember)) {
+        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
             RateLimiter::hit($throttleKey, 60);
-            $this->auditService->record('login_failed', $request, [
-                'email' => $credentials['email'],
-            ]);
+            $this->auditService->record('login_failed', $request, ['email' => $credentials['email']]);
 
-            return back()
-                ->withInput($request->only('email', 'remember'))
-                ->withErrors(['email' => 'Email atau kata sandi tidak sesuai.']);
+            return $this->gagal($request, 'Email atau kata sandi tidak sesuai.');
         }
 
+        /** @var User $user */
         $user = Auth::user();
-        if ($user && $user->pegawai_id) {
-            $user->loadMissing('pegawai');
-            if ($user->pegawai && ! $user->pegawai->status_aktif) {
-                Auth::logout();
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
-                $this->auditService->record('login_blocked_inactive', $request, [
-                    'email' => $credentials['email'],
-                ]);
 
-                return back()
-                    ->withInput($request->only('email'))
-                    ->withErrors(['email' => 'Akun pegawai Anda berstatus nonaktif. Hubungi Administrator Tata Usaha.']);
-            }
+        if (! $user->bisaMasuk()) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            $this->auditService->record('login_blocked_inactive', $request, ['email' => $credentials['email']]);
+
+            return $this->gagal($request, 'Akun Anda dinonaktifkan. Hubungi Admin Tata Usaha.');
         }
 
         RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
-        $this->auditService->record('login_success', $request, [
-            'email' => $credentials['email'],
-            'role' => $user?->role,
-        ]);
+        $user->update(['terakhir_masuk' => now()]);
+        $this->auditService->record('login_success', $request, ['email' => $user->email, 'role' => $user->role]);
+
+        if ($credentials['password'] === User::KATA_SANDI_CONTOH) {
+            $request->session()->flash('peringatan', 'Akun ini masih memakai kata sandi contoh yang diketahui umum. Ganti lewat menu Akun Saya.');
+        }
 
         return redirect()->intended(route('dashboard'));
     }
 
     public function logout(Request $request): RedirectResponse
     {
-        $email = $request->user()?->email;
-        $this->auditService->record('logout', $request, ['email' => $email]);
+        $this->auditService->record('logout', $request, ['email' => $request->user()?->email]);
 
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login')->with('status', 'Anda telah keluar dari sistem.');
+        return redirect()->route('login')->with('status', 'Anda sudah keluar.');
+    }
+
+    private function gagal(Request $request, string $pesan): RedirectResponse
+    {
+        return redirect()
+            ->route('login')
+            ->withInput($request->only('email', 'remember'))
+            ->withErrors(['email' => $pesan]);
     }
 }

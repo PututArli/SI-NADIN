@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\PengaturanInstansi;
+use App\Models\RiwayatSurat;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -17,8 +18,8 @@ class PengaturanInstansiService
         }
 
         return PengaturanInstansi::query()->create([
-            'nama_instansi' => 'KEMENTERIAN HUKUM REPUBLIK INDONESIA',
-            'sub_instansi' => 'KANTOR WILAYAH LAMPUNG',
+            'nama_instansi' => 'Kementerian Hukum Republik Indonesia',
+            'sub_instansi' => 'Kantor Wilayah Lampung',
             'alamat' => 'Jl. R.W. Monginsidi No. 184, Teluk Betung Utara, Bandar Lampung 35215',
             'kontak' => 'Telepon (0721) 474813 | Laman: lampung.kemenkum.go.id',
             'kota_instansi' => 'Bandar Lampung',
@@ -43,32 +44,38 @@ class PengaturanInstansiService
     ): PengaturanInstansi {
         $pengaturan = $this->get();
 
-        if ($hapusLogo && $pengaturan->logo) {
-            Storage::disk('public')->delete($pengaturan->logo);
+        $berkasLama = $pengaturan->only(['logo', 'gambar_ttd']);
+
+        if ($hapusLogo) {
             $data['logo'] = null;
         }
 
         if ($logoFile) {
-            if ($pengaturan->logo) {
-                Storage::disk('public')->delete($pengaturan->logo);
-            }
             $data['logo'] = $logoFile->store('logos', 'public');
         }
 
-        if ($hapusTtd && $pengaturan->gambar_ttd) {
-            Storage::disk('public')->delete($pengaturan->gambar_ttd);
+        if ($hapusTtd) {
             $data['gambar_ttd'] = null;
         }
 
         if ($ttdFile) {
-            if ($pengaturan->gambar_ttd) {
-                Storage::disk('public')->delete($pengaturan->gambar_ttd);
-            }
             $data['gambar_ttd'] = $ttdFile->store('ttd', 'public');
         }
 
         $pengaturan->update($data);
 
+        foreach ($berkasLama as $kolom => $berkas) {
+            if ($berkas && $berkas !== $pengaturan->{$kolom} && ! $this->dipakaiSuratTerbit($kolom, $berkas)) {
+                Storage::disk('public')->delete($berkas);
+            }
+        }
+
         return $pengaturan->fresh();
+    }
+
+    /** Logo dan gambar tanda tangan lama tetap disimpan selama masih tercetak di surat yang sudah terbit. */
+    private function dipakaiSuratTerbit(string $kolom, string $berkas): bool
+    {
+        return RiwayatSurat::withTrashed()->where('pengaturan_terbit_json->instansi->' . $kolom, $berkas)->exists();
     }
 }

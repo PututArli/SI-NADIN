@@ -1,13 +1,40 @@
 @extends('layouts.app')
 
-@section('title', 'Buat ' . $template->nama_template . ' | SI-NADIN')
-@section('section_label', 'Generator Surat (' . $template->kode_surat . ')')
+@php
+    $draf = $surat?->isDraft() ?? false;
+    $judulHalaman = $surat ? ($draf ? 'Lanjutkan Draf' : 'Ubah Surat') : 'Buat Surat';
+    $kirimLabel = match (true) {
+        ! $perluPersetujuan => 'Terbitkan Surat',
+        $surat?->isRejected() => 'Ajukan Ulang ke Tata Usaha',
+        $surat?->isPending() => 'Simpan Perubahan',
+        default => 'Ajukan ke Tata Usaha',
+    };
+@endphp
+
+@section('title', $judulHalaman . ': ' . $template->nama_template . ' | SI-NADIN')
+@section('section_label', $judulHalaman . ' (' . $template->kode_surat . ')')
 @section('page_title', $template->nama_template)
 
 @section('header_actions')
-    <a href="{{ route('surat.katalog') }}" data-kembali class="btn-secondary">
-        Ganti Template
-    </a>
+    @if ($surat && ! $draf)
+        <a href="{{ route('arsip.show', $surat) }}" data-kembali class="btn-secondary">Batal</a>
+    @elseif ($draf)
+        <form
+            method="POST"
+            action="{{ route('arsip.destroy', $surat) }}"
+            data-konfirmasi-judul="Hapus draf ini?"
+            data-konfirmasi="Isiannya hilang dan tidak bisa dikembalikan."
+            data-konfirmasi-tombol="Hapus Draf"
+            data-konfirmasi-bahaya
+        >
+            @csrf
+            @method('DELETE')
+            <button type="submit" class="btn-ghost text-[#B91C1C]">Hapus Draf</button>
+        </form>
+        <a href="{{ route('arsip.index') }}" data-kembali class="btn-secondary">Kembali ke Arsip</a>
+    @else
+        <a href="{{ route('surat.katalog') }}" data-kembali class="btn-secondary">Ganti Template</a>
+    @endif
 @endsection
 
 @section('content')
@@ -40,9 +67,18 @@
 
     @if ($duplikatSumber)
         <div role="status" class="mb-6 rounded-lg border border-neutral-300 bg-white px-4 py-3 text-sm text-[#111827]">
-            Data formulir disalin dari arsip nomor <strong class="font-mono">{{ $duplikatSumber->nomor_surat }}</strong>. Nomor surat baru akan dibuat otomatis saat disimpan.
+            Isian disalin dari surat <strong class="font-mono break-all">{{ $duplikatSumber->nomor_surat }}</strong>. Surat ini akan mendapat nomor baru.
         </div>
     @endif
+
+    @if ($surat?->isRejected())
+        <section class="mb-6 rounded-xl border border-red-300 bg-red-50 px-5 py-4">
+            <h2 class="text-sm font-bold text-[#B91C1C]">Yang harus diperbaiki</h2>
+            <p class="mt-1 text-sm text-[#111827] break-words">{{ $surat->catatan_persetujuan }}</p>
+        </section>
+    @endif
+
+    <x-peringatan-penandatangan :instansi="$instansi" class="mb-6" />
 
     <div
         x-data="suratGenerator({
@@ -55,7 +91,7 @@
             userPegawaiId: @js($userPegawaiId),
             tanggalSurat: @js(old('tanggal_surat', $tanggalDefault)),
             nomorSuratOtomatis: @js($previewNomor['nomor_surat']),
-            nomorSuratManual: @js(old('nomor_surat_manual', '')),
+            nomorSuratManual: @js(old('nomor_surat_manual', $nomorManual)),
             isAdmin: @js(auth()->user()->isAdmin()),
             ukuranKertas: @js(old('ukuran_kertas', $ukuranKertasDefault)),
             previewNomorUrl: @js(route('surat.preview-nomor', $template)),
@@ -66,11 +102,15 @@
         <section class="lg:col-span-5 min-w-0 bg-white border border-neutral-200 rounded-xl p-6 sm:p-7">
             <form
                 x-ref="suratForm"
+                data-jaga-isian="{{ $errors->any() ? 'gagal' : '' }}"
                 method="POST"
-                action="{{ route('surat.store', $template) }}"
+                action="{{ $surat ? route('surat.update', $surat) : route('surat.store', $template) }}"
                 class="space-y-6"
             >
                 @csrf
+                @if ($surat)
+                    @method('PUT')
+                @endif
                 <input type="hidden" name="aksi_export" x-ref="aksiExportInput" value="simpan">
 
                 <div class="space-y-4">
@@ -107,32 +147,36 @@
                             </select>
                         </div>
                     </div>
+                    <x-galat untuk="tanggal_surat" />
 
                     <div class="min-w-0">
                         <label for="nomor_surat_display" class="field-label">
-                            Nomor Surat {{ auth()->user()->isAdmin() ? '(Otomatis atau Manual)' : '(Otomatis)' }}
+                            {{ auth()->user()->isAdmin() ? 'Nomor Surat (Opsional)' : 'Nomor Surat' }}
                         </label>
                         @if (auth()->user()->isAdmin())
                             <input
                                 id="nomor_surat_display"
                                 name="nomor_surat_manual"
                                 type="text"
+                                maxlength="120"
                                 x-model="nomorSuratManual"
-                                :placeholder="nomorSuratOtomatis"
+                                aria-describedby="bantuan-nomor"
+                                @error('nomor_surat_manual') aria-invalid="true" @enderror
                                 class="field-input font-mono"
                             >
-                            <p class="mt-1.5 text-xs text-[#52525B]">Kosongkan untuk nomor otomatis: <strong class="font-mono text-[#111827]" x-text="nomorSuratOtomatis"></strong></p>
+                            <p id="bantuan-nomor" class="mt-1.5 text-xs text-[#52525B]">Kosongkan untuk nomor otomatis: <strong class="font-mono text-[#111827]" x-text="nomorSuratOtomatis"></strong></p>
+                            <x-galat untuk="nomor_surat_manual" />
                         @else
                             <input
                                 id="nomor_surat_display"
                                 type="text"
                                 readonly
-                                value="{{ $instansi->wajib_persetujuan_admin ? 'Diterbitkan otomatis setelah disetujui TU' : '' }}"
+                                value="{{ $instansi->wajib_persetujuan_admin ? 'Keluar setelah disetujui TU' : '' }}"
                                 @if (! $instansi->wajib_persetujuan_admin) :value="nomorSuratOtomatis" @endif
                                 class="field-input font-mono"
                             >
                             @if ($instansi->wajib_persetujuan_admin)
-                                <p class="mt-1.5 text-xs text-[#52525B]">Estimasi nomor setelah ACC: <strong class="font-mono text-[#111827]" x-text="nomorSuratOtomatis"></strong></p>
+                                <p class="mt-1.5 text-xs text-[#52525B]">Perkiraan nomor: <strong class="font-mono text-[#111827]" x-text="nomorSuratOtomatis"></strong>. Nomornya bisa bergeser jika ada surat lain yang disetujui lebih dulu.</p>
                             @endif
                         @endif
                         <p x-show="errorNomor" x-text="errorNomor" class="mt-1 text-xs text-[#B91C1C]" role="alert"></p>
@@ -142,12 +186,12 @@
                 @if ($hasAutofillField)
                     <div class="pt-6 border-t border-neutral-200 space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <label for="pegawai_autofill" class="text-sm font-bold text-[#111827]">Isi Otomatis Data Pegawai</label>
+                            <label for="pegawai_autofill" class="text-sm font-bold text-[#111827]">Ambil Data Pegawai</label>
                             @if ($userPegawaiId)
                                 <button
                                     type="button"
                                     @click="isiDataSaya()"
-                                    class="text-xs font-semibold text-[#1E3A5F] hover:underline"
+                                    class="tautan-aksi"
                                 >
                                     Isi data saya
                                 </button>
@@ -161,18 +205,21 @@
                                 @change="applyPegawaiAutofill($event.target.value)"
                                 class="field-select"
                             >
-                                <option value="">Pilih pegawai berdasarkan Nama atau NIP</option>
+                                <option value="">Pilih nama pegawai</option>
                                 @foreach ($pegawaiList as $p)
                                     <option value="{{ $p->id }}">{{ $p->nama }} ({{ $p->nip }})</option>
                                 @endforeach
                             </select>
                         </div>
-                        <p class="text-xs text-[#52525B]">Identitas pegawai akan langsung mengisi kolom di bawah dan tetap bisa disunting.</p>
+                        <p class="text-xs text-[#52525B]">Nama, NIP, dan data lain pegawai itu disalin ke kolom di bawah. Isinya masih bisa diubah.</p>
                     </div>
                 @endif
 
                 <div class="pt-6 border-t border-neutral-200 space-y-4">
-                    <h2 class="text-sm font-bold text-[#111827]">Isian Surat</h2>
+                    <div>
+                        <h2 class="text-sm font-bold text-[#111827]">Isian Surat</h2>
+                        <p class="mt-1 text-xs text-[#52525B]">Tanda <span class="text-[#B91C1C]">*</span> berarti wajib diisi.</p>
+                    </div>
 
                     @foreach (($template->skema_form_json ?? []) as $field)
                         @php
@@ -182,6 +229,9 @@
                             $required = (bool) ($field['required'] ?? false);
                             $placeholder = $field['placeholder'] ?? '';
                             $options = $field['options'] ?? [];
+                            $galat = $errors->has('data.' . $key)
+                                ? new \Illuminate\Support\HtmlString('aria-invalid="true" aria-describedby="galat-data-' . e($key) . '"')
+                                : '';
                         @endphp
 
                         @if ($type === 'pegawai_multi')
@@ -212,21 +262,24 @@
                                 <p x-show="multiErrors['{{ $key }}']" x-cloak x-text="multiErrors['{{ $key }}']" role="alert" class="text-xs font-medium text-[#B91C1C]"></p>
 
                                 <p x-show="!multiErrors['{{ $key }}'] && (!formData['{{ $key }}'] || formData['{{ $key }}'].length === 0)" class="text-xs text-[#52525B]">
-                                    Belum ada pegawai yang dipilih. Pilih pegawai lalu klik Tambahkan.
+                                    Belum ada pegawai yang dipilih. Pilih nama, lalu tekan Tambahkan.
                                 </p>
+                                <x-galat :untuk="'data.' . $key" />
+                                <x-galat :untuk="'data.' . $key . '.*'" />
 
                                 <ul class="divide-y divide-neutral-200 border border-neutral-200 rounded-lg overflow-hidden" x-show="formData['{{ $key }}'] && formData['{{ $key }}'].length > 0">
                                     <template x-for="(emp, idx) in formData['{{ $key }}']" :key="emp.id || idx">
                                         <li class="bg-neutral-50/70 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs">
                                             <div class="min-w-0">
-                                                <div class="font-semibold text-[#111827] truncate" x-text="(idx + 1) + '. ' + emp.nama"></div>
-                                                <div class="text-[#52525B] truncate" x-text="'NIP. ' + emp.nip + ' | ' + emp.jabatan"></div>
+                                                <div class="font-semibold text-[#111827] break-words" x-text="(idx + 1) + '. ' + emp.nama"></div>
+                                                <div class="text-[#52525B] break-words" x-text="'NIP ' + emp.nip + ' | ' + emp.jabatan"></div>
                                             </div>
                                             <input type="hidden" :name="'data[{{ $key }}][' + idx + ']'" :value="emp.id">
                                             <button
                                                 type="button"
                                                 @click="removePegawaiFromList('{{ $key }}', idx)"
-                                                class="min-h-[34px] px-2 text-xs font-semibold text-[#B91C1C] hover:underline shrink-0"
+                                                :aria-label="'Hapus ' + emp.nama + ' dari daftar'"
+                                                class="btn-ghost text-[#B91C1C] shrink-0"
                                             >
                                                 Hapus
                                             </button>
@@ -243,11 +296,14 @@
                                     id="field_{{ $key }}"
                                     name="data[{{ $key }}]"
                                     rows="3"
+                                    maxlength="10000"
                                     @if ($required) required @endif
+                                    {{ $galat }}
                                     x-model="formData['{{ $key }}']"
                                     placeholder="{{ $placeholder }}"
                                     class="field-textarea"
                                 ></textarea>
+                                <x-galat :untuk="'data.' . $key" />
                             </div>
                         @elseif ($type === 'select')
                             <div class="min-w-0">
@@ -258,6 +314,7 @@
                                     id="field_{{ $key }}"
                                     name="data[{{ $key }}]"
                                     @if ($required) required @endif
+                                    {{ $galat }}
                                     x-model="formData['{{ $key }}']"
                                     class="field-select"
                                 >
@@ -265,6 +322,7 @@
                                         <option value="{{ $opt }}">{{ $opt }}</option>
                                     @endforeach
                                 </select>
+                                <x-galat :untuk="'data.' . $key" />
                             </div>
                         @elseif ($type === 'date')
                             <div class="min-w-0">
@@ -276,9 +334,12 @@
                                     name="data[{{ $key }}]"
                                     type="date"
                                     @if ($required) required @endif
+                                    {{ $galat }}
+                                    @if ($key === 'tanggal_selesai') :min="formData['tanggal_mulai'] || null" @endif
                                     x-model="formData['{{ $key }}']"
                                     class="field-input"
                                 >
+                                <x-galat :untuk="'data.' . $key" />
                             </div>
                         @elseif ($type === 'number')
                             <div class="min-w-0">
@@ -291,10 +352,12 @@
                                     type="number"
                                     min="1"
                                     @if ($required) required @endif
+                                    {{ $galat }}
                                     x-model="formData['{{ $key }}']"
                                     placeholder="{{ $placeholder }}"
                                     class="field-input"
                                 >
+                                <x-galat :untuk="'data.' . $key" />
                             </div>
                         @else
                             <div class="min-w-0">
@@ -305,47 +368,53 @@
                                     id="field_{{ $key }}"
                                     name="data[{{ $key }}]"
                                     type="text"
+                                    maxlength="500"
                                     @if ($required) required @endif
+                                    {{ $galat }}
                                     x-model="formData['{{ $key }}']"
                                     placeholder="{{ $placeholder }}"
                                     class="field-input"
                                 >
+                                <x-galat :untuk="'data.' . $key" />
                             </div>
                         @endif
                     @endforeach
                 </div>
 
                 <div class="pt-6 border-t border-neutral-200 space-y-2.5">
-                    @if ($instansi->wajib_persetujuan_admin && ! auth()->user()->isAdmin())
+                    @if ($perluPersetujuan)
                         <p class="text-xs text-[#52525B] mb-2">
-                            Surat akan masuk ke antrean persetujuan Admin Tata Usaha. Setelah disetujui, nomor resmi akan diterbitkan serta tombol Cetak, PDF, dan DOCX terbuka siap untuk ditandatangani.
+                            Admin Tata Usaha memeriksa surat ini dulu. Setelah disetujui, surat mendapat nomor dan bisa dicetak atau diunduh dari menu Arsip.
                         </p>
+                    @endif
+                    <button
+                        type="button"
+                        @click="submitWithAction('simpan')"
+                        :disabled="submitting"
+                        class="btn-primary w-full"
+                    >
+                        <span x-show="!submitting || aksiDikirim === 'draf'">{{ $kirimLabel }}</span>
+                        <span x-show="submitting && aksiDikirim !== 'draf'" x-cloak>Mengirim surat...</span>
+                    </button>
+                    @if (! $surat || $draf)
                         <button
                             type="button"
-                            @click="submitWithAction('simpan')"
+                            @click="submitWithAction('draf')"
                             :disabled="submitting"
-                            class="btn-primary w-full disabled:opacity-60"
+                            class="btn-secondary w-full"
                         >
-                            <span x-show="!submitting">Ajukan untuk Persetujuan Tata Usaha</span>
-                            <span x-show="submitting" x-cloak>Mengirim pengajuan...</span>
+                            <span x-show="!submitting || aksiDikirim !== 'draf'">Simpan sebagai Draf</span>
+                            <span x-show="submitting && aksiDikirim === 'draf'" x-cloak>Menyimpan draf...</span>
                         </button>
-                    @else
-                        <button
-                            type="button"
-                            @click="submitWithAction('simpan')"
-                            :disabled="submitting"
-                            class="btn-primary w-full disabled:opacity-60"
-                        >
-                            <span x-show="!submitting">Terbitkan Surat</span>
-                            <span x-show="submitting" x-cloak>Menerbitkan surat...</span>
-                        </button>
+                    @endif
+                    @unless ($perluPersetujuan)
                         <p id="label-terbit-langsung" class="pt-2 text-xs text-[#52525B]">Atau terbitkan dan langsung:</p>
                         <div class="btn-group w-full" role="group" aria-labelledby="label-terbit-langsung">
                             <button type="button" @click="submitWithAction('print')" :disabled="submitting">Cetak</button>
                             <button type="button" @click="submitWithAction('pdf')" :disabled="submitting">Unduh PDF</button>
                             <button type="button" @click="submitWithAction('docx')" :disabled="submitting">Unduh DOCX</button>
                         </div>
-                    @endif
+                    @endunless
                 </div>
             </form>
         </section>
@@ -366,6 +435,9 @@
 
             <div
                 x-ref="previewHost"
+                tabindex="0"
+                role="region"
+                aria-label="Pratinjau surat, bisa digulir"
                 @wheel="handlePreviewWheel($event)"
                 class="surat-paper-viewport p-5 flex-1 min-h-0 max-h-[75vh] lg:max-h-none overflow-y-auto overscroll-contain"
                 :class="zoomMode === 'fit' ? 'overflow-x-hidden' : 'overflow-x-auto'"
@@ -382,35 +454,16 @@
                 </div>
             </div>
 
-            <template x-teleport="body">
+            <x-layar-penuh label="Pratinjau surat layar penuh" :judul="$template->nama_template">
+                <x-slot:keterangan><span x-text="ukuranKertas + ' | ' + activeNomorSurat"></span></x-slot:keterangan>
                 <div
-                    x-show="fullscreenOpen"
-                    x-cloak
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label="Pratinjau surat layar penuh"
-                    class="fixed inset-0 z-50 flex flex-col bg-neutral-950/85"
+                    class="surat-sheet"
+                    :class="ukuranKertas === 'F4' ? 'surat-sheet-f4' : 'surat-sheet-a4'"
+                    style="font-family: {{ $instansi->cssFontFamily($template) }};"
                 >
-                <div class="shrink-0 bg-white border-b border-neutral-200 px-6 py-3 flex items-center justify-between gap-4">
-                    <div>
-                        <p class="text-sm font-bold text-[#111827]">Pratinjau Layar Penuh (100%)</p>
-                        <p class="text-xs text-[#52525B]" x-text="ukuranKertas + ' · ' + activeNomorSurat"></p>
-                    </div>
-                    <button type="button" @click="closeFullscreen()" class="btn-secondary">
-                        Tutup (Esc)
-                    </button>
+                    @include('surat.partials.pratinjau')
                 </div>
-                <div class="flex-1 min-h-0 overflow-auto overscroll-contain p-6 sm:p-10" @click.self="closeFullscreen()">
-                    <div
-                        class="surat-sheet"
-                        :class="ukuranKertas === 'F4' ? 'surat-sheet-f4' : 'surat-sheet-a4'"
-                        style="font-family: {{ $instansi->cssFontFamily($template) }};"
-                    >
-                        @include('surat.partials.pratinjau')
-                    </div>
-                </div>
-                </div>
-            </template>
+            </x-layar-penuh>
         </section>
     </div>
 @endsection

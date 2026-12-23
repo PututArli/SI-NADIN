@@ -76,7 +76,7 @@ class PegawaiSeeder extends Seeder
             ['email' => 'admin@instansi.local'],
             [
                 'name' => $tersimpan['198211242008012002']->nama,
-                'password' => Hash::make('password123'),
+                'password' => Hash::make(User::KATA_SANDI_CONTOH),
                 'role' => 'admin',
                 'pegawai_id' => $tersimpan['198211242008012002']->id,
             ]
@@ -86,7 +86,7 @@ class PegawaiSeeder extends Seeder
             ['email' => 'pegawai@instansi.local'],
             [
                 'name' => $tersimpan['198503122010121001']->nama,
-                'password' => Hash::make('password123'),
+                'password' => Hash::make(User::KATA_SANDI_CONTOH),
                 'role' => 'pegawai',
                 'pegawai_id' => $tersimpan['198503122010121001']->id,
             ]

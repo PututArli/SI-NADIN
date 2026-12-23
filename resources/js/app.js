@@ -1,8 +1,51 @@
 import Alpine from 'alpinejs';
+import { pasangJumlahNotifikasi, pasangTombolSalin } from './alat';
+import { pasangJagaIsian } from './jaga-isian';
 import { kirimForm, paskanTinggiPanel, pasangNavigasi } from './navigasi';
+import { pasangToast } from './toast';
 
 pasangNavigasi();
+pasangJagaIsian();
+pasangToast();
+pasangTombolSalin();
+pasangJumlahNotifikasi();
 Alpine.directive('panel-pratinjau', (el) => paskanTinggiPanel(el));
+
+/** Fokus masuk ke dialog saat dibuka, Tab berputar di dalamnya, lalu fokus kembali ke tombol pembuka. */
+Alpine.directive('fokus-dialog', (el, { expression }, { evaluateLater, effect, cleanup }) => {
+    const bacaStatus = evaluateLater(expression);
+    let pemicu = null;
+
+    const daftarFokus = () => [...el.querySelectorAll('a[href], button:not(:disabled), input:not(:disabled), select, textarea, [tabindex="0"]')]
+        .filter((item) => item.getClientRects().length > 0);
+
+    const putarTab = (event) => {
+        const daftar = daftarFokus();
+        if (event.key !== 'Tab' || daftar.length === 0) {
+            return;
+        }
+        const ujung = event.shiftKey ? daftar[0] : daftar[daftar.length - 1];
+        if (document.activeElement === ujung || !el.contains(document.activeElement)) {
+            event.preventDefault();
+            (event.shiftKey ? daftar[daftar.length - 1] : daftar[0]).focus();
+        }
+    };
+
+    effect(() => bacaStatus((terbuka) => {
+        if (terbuka && !pemicu) {
+            pemicu = document.activeElement;
+            document.addEventListener('keydown', putarTab);
+            // x-show menampilkan dialog satu giliran setelah status berubah.
+            setTimeout(() => daftarFokus()[0]?.focus(), 30);
+        } else if (!terbuka && pemicu) {
+            document.removeEventListener('keydown', putarTab);
+            pemicu.focus();
+            pemicu = null;
+        }
+    }));
+
+    cleanup(() => document.removeEventListener('keydown', putarTab));
+});
 
 const BULAN_ID = [
     '',
@@ -44,6 +87,17 @@ function formatTanggalIndonesia(isoDate) {
         return escapeHtml(isoDate);
     }
     return `${day} ${BULAN_ID[month]} ${year}`;
+}
+
+/** toISOString memakai UTC, sehingga sebelum pukul 07.00 WIB tanggalnya masih kemarin. */
+function tanggalHariIni() {
+    const kini = new Date();
+    return [kini.getFullYear(), kini.getMonth() + 1, kini.getDate()].map((angka) => String(angka).padStart(2, '0')).join('-');
+}
+
+/** Diganti dalam satu kali jalan, supaya isian yang memuat {{...}} tidak ikut diganti. */
+function isiVariabel(html, nilai) {
+    return html.replace(/\{\{([^{}]+)\}\}/g, (token, kunci) => (Object.hasOwn(nilai, kunci) ? nilai[kunci] : token));
 }
 
 function paperWidthFor(size) {
@@ -114,6 +168,9 @@ Alpine.data('appShell', () => ({
     isDark: false,
     init() {
         this.isDark = document.documentElement.classList.contains('dark');
+        this.$watch('mobileOpen', (open) => setBodyScrollLock(open));
+        // Menu ini hanya ada di layar sempit; tutup saat layar melebar agar halaman bisa digulir lagi.
+        window.matchMedia('(min-width: 1024px)').addEventListener('change', () => this.closeMobile());
     },
     toggleTheme() {
         this.isDark = !this.isDark;
@@ -125,11 +182,16 @@ Alpine.data('appShell', () => ({
     },
     closeMobile() {
         this.mobileOpen = false;
-        this.$nextTick(() => {
-            if (this.$refs.mobileMenuTrigger) {
-                this.$refs.mobileMenuTrigger.focus();
-            }
-        });
+    },
+}));
+
+Alpine.data('menuTurun', () => ({
+    terbuka: false,
+    tutup(kembaliKeTombol = false) {
+        if (this.terbuka && kembaliKeTombol) {
+            this.$refs.tombol.focus();
+        }
+        this.terbuka = false;
     },
 }));
 
@@ -194,7 +256,8 @@ Alpine.data('liveFilter', () => ({
         if (this.controller) {
             this.controller.abort();
         }
-        this.controller = new AbortController();
+        const controller = new AbortController();
+        this.controller = controller;
         this.loading = true;
         this.error = '';
 
@@ -204,7 +267,7 @@ Alpine.data('liveFilter', () => ({
                     Accept: 'text/html',
                     'X-Requested-With': 'XMLHttpRequest',
                 },
-                signal: this.controller.signal,
+                signal: controller.signal,
             });
             if (!response.ok) {
                 throw new Error('Gagal memuat hasil filter.');
@@ -212,16 +275,21 @@ Alpine.data('liveFilter', () => ({
             const html = await response.text();
             const doc = new DOMParser().parseFromString(html, 'text/html');
             const nextContainer = doc.querySelector('[data-filter-results]');
-            if (nextContainer) {
-                container.innerHTML = nextContainer.innerHTML;
-                window.history.replaceState({}, '', targetUrl);
+            if (!nextContainer) {
+                // Sesi sudah berakhir: server menjawab dengan halaman masuk, bukan daftar.
+                window.location.assign(targetUrl);
+                return;
             }
+            container.innerHTML = nextContainer.innerHTML;
+            window.history.replaceState({}, '', targetUrl);
         } catch (err) {
             if (err.name !== 'AbortError') {
-                this.error = 'Gagal memperbarui daftar. Coba ulangi beberapa saat lagi.';
+                this.error = 'Daftar gagal dimuat. Periksa koneksi, lalu ubah saringan sekali lagi.';
             }
         } finally {
-            this.loading = false;
+            if (this.controller === controller) {
+                this.loading = false;
+            }
         }
     },
 
@@ -354,6 +422,7 @@ Alpine.data('suratGenerator', (config) => ({
     loadingNomor: false,
     errorNomor: '',
     submitting: false,
+    aksiDikirim: '',
     previewScale: 0.78,
     zoomMode: 'fit',
     sheetHeight: paperMinHeightFor(config.ukuranKertas || 'A4'),
@@ -524,23 +593,24 @@ Alpine.data('suratGenerator', (config) => ({
         if (!this.previewNomorUrl || !this.tanggalSurat) {
             return;
         }
+        const tanggal = this.tanggalSurat;
         this.loadingNomor = true;
         this.errorNomor = '';
         try {
             const url = new URL(this.previewNomorUrl, window.location.origin);
-            url.searchParams.set('tanggal', this.tanggalSurat);
+            url.searchParams.set('tanggal', tanggal);
             const response = await fetch(url.toString(), {
                 headers: { Accept: 'application/json' },
             });
-            if (!response.ok) {
-                throw new Error('Gagal memuat nomor surat otomatis.');
+            const data = response.ok ? await response.json() : null;
+            if (!data?.nomor_surat) {
+                throw new Error();
             }
-            const data = await response.json();
-            if (data && data.nomor_surat) {
+            if (tanggal === this.tanggalSurat) {
                 this.nomorSuratOtomatis = data.nomor_surat;
             }
-        } catch (err) {
-            this.errorNomor = err.message || 'Gagal memperbarui pratinjau nomor surat.';
+        } catch {
+            this.errorNomor = 'Contoh nomor belum bisa diperbarui. Nomor yang benar tetap dibuat saat surat disimpan.';
         } finally {
             this.loadingNomor = false;
         }
@@ -566,7 +636,7 @@ Alpine.data('suratGenerator', (config) => ({
 
     renderPegawaiTableHtml(list) {
         if (!Array.isArray(list) || list.length === 0) {
-            return '<p style="color:#52525B;"><em>[Pilih minimal satu pegawai pada formulir di sebelah kiri]</em></p>';
+            return '<p style="color:#52525B;"><em>[Pilih minimal satu pegawai di formulir]</em></p>';
         }
         if (config.jenisNaskah === 'penugasan' && list.length <= 3) {
             const identitas = [['Nama', 'nama'], ['NIP', 'nip'], ['Pangkat/Gol', 'pangkat_golongan'], ['Jabatan', 'jabatan']];
@@ -603,22 +673,21 @@ Alpine.data('suratGenerator', (config) => ({
     },
 
     get renderedBodyHtml() {
-        let html = this.templateHtml;
         const replacements = {
-            '{{nomor_surat}}': escapeHtml(this.activeNomorSurat),
-            '{{tanggal_surat}}': escapeHtml(this.formattedTanggalSurat),
-            '{{nama_instansi}}': escapeHtml(this.instansi.nama_instansi || ''),
-            '{{sub_instansi}}': escapeHtml(this.instansi.sub_instansi || ''),
-            '{{alamat_instansi}}': escapeHtml(this.instansi.alamat || ''),
-            '{{kontak_instansi}}': escapeHtml(this.instansi.kontak || ''),
-            '{{kota_instansi}}': escapeHtml(this.instansi.kota_instansi || 'Bandar Lampung'),
-            '{{nama_penandatangan}}': escapeHtml(this.instansi.nama_penandatangan || ''),
-            '{{nip_penandatangan}}': escapeHtml(this.instansi.nip_penandatangan || '-'),
-            '{{jabatan_penandatangan}}': escapeHtml(this.instansi.jabatan_penandatangan || ''),
+            nomor_surat: escapeHtml(this.activeNomorSurat),
+            tanggal_surat: escapeHtml(this.formattedTanggalSurat),
+            nama_instansi: escapeHtml(this.instansi.nama_instansi || ''),
+            sub_instansi: escapeHtml(this.instansi.sub_instansi || ''),
+            alamat_instansi: escapeHtml(this.instansi.alamat || ''),
+            kontak_instansi: escapeHtml(this.instansi.kontak || ''),
+            kota_instansi: escapeHtml(this.instansi.kota_instansi || 'Bandar Lampung'),
+            nama_penandatangan: escapeHtml(this.instansi.nama_penandatangan || ''),
+            nip_penandatangan: escapeHtml(this.instansi.nip_penandatangan || '-'),
+            jabatan_penandatangan: escapeHtml(this.instansi.jabatan_penandatangan || ''),
         };
 
         this.schema.forEach((field) => {
-            const token = `{{${field.key}}}`;
+            const token = field.key;
             const val = this.formData[field.key];
             if (field.type === 'pegawai_multi') {
                 replacements[token] = this.renderPegawaiTableHtml(val);
@@ -635,11 +704,7 @@ Alpine.data('suratGenerator', (config) => ({
             }
         });
 
-        Object.entries(replacements).forEach(([token, value]) => {
-            html = html.split(token).join(value);
-        });
-
-        return html;
+        return isiVariabel(this.templateHtml, replacements);
     },
 
     submitWithAction(action) {
@@ -649,6 +714,12 @@ Alpine.data('suratGenerator', (config) => ({
 
         const form = this.$refs.suratForm;
         if (!form) {
+            return;
+        }
+
+        // Draf boleh belum lengkap; kolom wajib baru diperiksa saat surat dikirim.
+        if (action === 'draf') {
+            this.kirim(form, action);
             return;
         }
 
@@ -682,10 +753,12 @@ Alpine.data('suratGenerator', (config) => ({
             return;
         }
 
-        if (this.$refs.aksiExportInput) {
-            this.$refs.aksiExportInput.value = action;
-        }
+        this.kirim(form, action);
+    },
 
+    kirim(form, action) {
+        this.$refs.aksiExportInput.value = action;
+        this.aksiDikirim = action;
         this.submitting = true;
         this.$nextTick(async () => {
             this.submitting = await kirimForm(form);
@@ -716,10 +789,11 @@ Alpine.data('templateEditor', (config) => ({
         required: Boolean(f.required),
         autofill: f.autofill || '',
         placeholder: f.placeholder || '',
-        optionsText: Array.isArray(f.options) ? f.options.join(', ') : '',
+        optionsText: Array.isArray(f.options) ? f.options.join('\n') : '',
         expanded: false,
     })) : [],
     systemPlaceholders: config.systemPlaceholders || [],
+    menujuIsianSalah: false,
 
     init() {
         this.$watch('fullscreenOpen', (open) => setBodyScrollLock(open));
@@ -810,6 +884,33 @@ Alpine.data('templateEditor', (config) => ({
         const w = Math.floor(paperWidthFor(this.ukuranKertas) * this.previewScale);
         const h = Math.ceil(this.sheetHeight * this.previewScale);
         return `width: ${w}px; height: ${h}px;`;
+    },
+
+    geserTab(arah) {
+        const urutan = ['editor', 'fields', 'info'];
+        this.activeTab = urutan[(urutan.indexOf(this.activeTab) + arah + urutan.length) % urutan.length];
+        this.$nextTick(() => document.getElementById(`tab-${this.activeTab}`)?.focus());
+    },
+
+    /** Peramban tidak bisa menunjuk isian di tab yang tertutup, jadi tabnya dibuka lebih dulu. */
+    bukaTabIsianSalah(event) {
+        const isian = event.target;
+        const tab = isian.closest('[data-tab]')?.dataset.tab;
+        if (!tab || tab === this.activeTab) {
+            return;
+        }
+        event.preventDefault();
+        if (this.menujuIsianSalah) {
+            return;
+        }
+        this.menujuIsianSalah = true;
+        setTimeout(() => {
+            this.activeTab = tab;
+            setTimeout(() => {
+                this.menujuIsianSalah = false;
+                isian.reportValidity();
+            }, 50);
+        });
     },
 
     syncFromVisual() {
@@ -930,11 +1031,10 @@ Alpine.data('templateEditor', (config) => ({
     },
 
     get tanggalContoh() {
-        return formatTanggalIndonesia(new Date().toISOString().slice(0, 10));
+        return formatTanggalIndonesia(tanggalHariIni());
     },
 
     get renderedPreviewHtml() {
-        let html = this.htmlContent || '';
         const kodeWilayah = this.instansi.kode_wilayah || 'W.9';
         const kode = (this.kodeSurat || 'UM.01.01').toUpperCase();
         const kini = new Date();
@@ -948,18 +1048,17 @@ Alpine.data('templateEditor', (config) => ({
             tahun: String(kini.getFullYear()),
         };
         const pola = this.formatNomor.trim() || config.formatNomorBawaan || '{{kode_wilayah}}-{{kode_surat}}-{{nomor_urut}}';
-        const sampleNomor = pola.replace(/\{\{(\w+)\}\}/g, (token, kunci) => bagianNomor[kunci] ?? token);
         const replacements = {
-            '{{nomor_surat}}': escapeHtml(sampleNomor),
-            '{{tanggal_surat}}': formatTanggalIndonesia(new Date().toISOString().slice(0, 10)),
-            '{{nama_instansi}}': escapeHtml(this.instansi.nama_instansi || ''),
-            '{{sub_instansi}}': escapeHtml(this.instansi.sub_instansi || ''),
-            '{{alamat_instansi}}': escapeHtml(this.instansi.alamat || ''),
-            '{{kontak_instansi}}': escapeHtml(this.instansi.kontak || ''),
-            '{{kota_instansi}}': escapeHtml(this.instansi.kota_instansi || 'Bandar Lampung'),
-            '{{nama_penandatangan}}': escapeHtml(this.instansi.nama_penandatangan || ''),
-            '{{nip_penandatangan}}': escapeHtml(this.instansi.nip_penandatangan || '-'),
-            '{{jabatan_penandatangan}}': escapeHtml(this.instansi.jabatan_penandatangan || ''),
+            nomor_surat: escapeHtml(isiVariabel(pola, bagianNomor)),
+            tanggal_surat: this.tanggalContoh,
+            nama_instansi: escapeHtml(this.instansi.nama_instansi || ''),
+            sub_instansi: escapeHtml(this.instansi.sub_instansi || ''),
+            alamat_instansi: escapeHtml(this.instansi.alamat || ''),
+            kontak_instansi: escapeHtml(this.instansi.kontak || ''),
+            kota_instansi: escapeHtml(this.instansi.kota_instansi || 'Bandar Lampung'),
+            nama_penandatangan: escapeHtml(this.instansi.nama_penandatangan || ''),
+            nip_penandatangan: escapeHtml(this.instansi.nip_penandatangan || '-'),
+            jabatan_penandatangan: escapeHtml(this.instansi.jabatan_penandatangan || ''),
         };
 
         this.fields.forEach((field) => {
@@ -967,23 +1066,18 @@ Alpine.data('templateEditor', (config) => ({
             if (!key) {
                 return;
             }
-            const token = `{{${key}}}`;
             if (field.type === 'pegawai_multi') {
-                replacements[token] = `<table class="surat-pegawai-table">
+                replacements[key] = `<table class="surat-pegawai-table">
                     <thead><tr><th style="width:7%;">No</th><th style="width:34%;">Nama / NIP</th><th style="width:24%;">Pangkat / Golongan</th><th style="width:35%;">Jabatan / Unit Kerja</th></tr></thead>
                     <tbody><tr><td style="text-align:center;">1</td><td><strong>[Nama Pegawai]</strong><br>NIP [NIP Pegawai]</td><td>[Pangkat/Gol]</td><td>[Jabatan / Unit Kerja]</td></tr></tbody>
                 </table>`;
             } else {
                 const label = field.label || key;
-                replacements[token] = `<span style="background:#FEF3C7;padding:0 3px;">[${escapeHtml(label)}]</span>`;
+                replacements[key] = `<span style="background:#FEF3C7;padding:0 3px;">[${escapeHtml(label)}]</span>`;
             }
         });
 
-        Object.entries(replacements).forEach(([token, value]) => {
-            html = html.split(token).join(value);
-        });
-
-        return html;
+        return isiVariabel(this.htmlContent || '', replacements);
     },
 
     get serializedSchema() {
@@ -1002,7 +1096,7 @@ Alpine.data('templateEditor', (config) => ({
             }
             if (f.type === 'select') {
                 item.options = f.optionsText
-                    .split(',')
+                    .split('\n')
                     .map((s) => s.trim())
                     .filter(Boolean);
             }

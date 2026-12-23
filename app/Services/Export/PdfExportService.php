@@ -3,7 +3,6 @@
 namespace App\Services\Export;
 
 use App\Models\RiwayatSurat;
-use App\Services\PengaturanInstansiService;
 use App\Services\SuratGeneratorService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
@@ -14,7 +13,6 @@ use Illuminate\Support\Str;
 class PdfExportService
 {
     public function __construct(
-        private readonly PengaturanInstansiService $instansiService,
         private readonly SuratGeneratorService $generatorService
     ) {
     }
@@ -22,8 +20,7 @@ class PdfExportService
     public function download(RiwayatSurat $riwayat): Response
     {
         $riwayat->loadMissing(['template', 'pegawai', 'user']);
-        $instansi = $this->instansiService->get();
-        $template = $riwayat->template;
+        [$instansi, $template] = $this->generatorService->pengaturanUntuk($riwayat);
         $ukuranKertas = $this->generatorService->resolvePaperSize($template, $instansi, $riwayat->ukuran_kertas);
 
         $documentHtml = $this->generatorService->composeFullDocumentHtml(

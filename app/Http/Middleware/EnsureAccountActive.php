@@ -19,22 +19,15 @@ class EnsureAccountActive
     {
         $user = $request->user();
 
-        if ($user && $user->pegawai_id) {
-            $user->loadMissing('pegawai');
-            if ($user->pegawai && ! $user->pegawai->status_aktif) {
-                $this->auditService->record('session_revoked_inactive', $request, [
-                    'user_id' => $user->id,
-                    'email' => $user->email,
-                ]);
+        if ($user && ! $user->bisaMasuk()) {
+            $this->auditService->record('session_revoked_inactive', $request, ['email' => $user->email]);
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
 
-                Auth::logout();
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
-
-                return redirect()
-                    ->route('login')
-                    ->withErrors(['email' => 'Akun pegawai Anda berstatus nonaktif. Hubungi Administrator Tata Usaha.']);
-            }
+            return redirect()
+                ->route('login')
+                ->withErrors(['email' => 'Akun Anda dinonaktifkan. Hubungi Admin Tata Usaha.']);
         }
 
         return $next($request);

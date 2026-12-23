@@ -91,7 +91,7 @@ class TemplateSuratService
 
     public function delete(TemplateSurat $template): bool
     {
-        if ($template->riwayatSurat()->exists()) {
+        if ($template->riwayatSurat()->withTrashed()->exists()) {
             return false;
         }
 
@@ -113,9 +113,7 @@ class TemplateSuratService
             }
 
             $label = trim((string) ($field['label'] ?? ''));
-            $rawKey = trim((string) ($field['key'] ?? ''));
-            $key = Str::snake(preg_replace('/[^a-zA-Z0-9_]+/', '_', $rawKey !== '' ? $rawKey : $label));
-            $key = trim($key, '_');
+            $key = $this->kodeVariabel($field);
 
             if ($key === '' || in_array($key, $usedKeys, true)) {
                 continue;
@@ -154,6 +152,50 @@ class TemplateSuratService
         }
 
         return $normalized;
+    }
+
+    /**
+     * Kesalahan yang tanpa pemeriksaan ini baru terlihat di surat jadi: kolom ganda, pilihan kosong,
+     * dan variabel tanpa kolom isian.
+     *
+     * @return list<string>
+     */
+    public function periksaKolom(array $fields, string $html): array
+    {
+        $masalah = [];
+        $kunci = array_column($this->systemPlaceholders(), 'key');
+
+        foreach (array_values(array_filter($fields, 'is_array')) as $urutan => $field) {
+            $key = $this->kodeVariabel($field);
+            if ($key === '') {
+                $masalah[] = 'Kolom ke-' . ($urutan + 1) . ' belum bernama. Isi Nama Kolom atau hapus kolomnya.';
+                continue;
+            }
+
+            $label = trim((string) ($field['label'] ?? '')) ?: $key;
+            if (in_array($key, $kunci, true)) {
+                $masalah[] = "Kode {$key} pada kolom \"{$label}\" sudah dipakai. Tekan Atur pada kolom itu, lalu ganti Kode Kolom.";
+            }
+            if (($field['type'] ?? '') === 'select' && array_filter((array) ($field['options'] ?? []), fn ($v): bool => trim((string) $v) !== '') === []) {
+                $masalah[] = "Kolom \"{$label}\" berjenis Pilihan, tetapi daftar pilihannya masih kosong.";
+            }
+            $kunci[] = $key;
+        }
+
+        preg_match_all('/\{\{([^{}]+)\}\}/', $html, $cocok);
+        foreach (array_diff(array_unique($cocok[1]), $kunci) as $variabel) {
+            $variabel = strip_tags($variabel);
+            $masalah[] = "Kode {{{$variabel}}} di isi surat tidak dikenali. Tambahkan kolomnya atau perbaiki penulisannya.";
+        }
+
+        return $masalah;
+    }
+
+    private function kodeVariabel(array $field): string
+    {
+        $asal = trim((string) ($field['key'] ?? '')) ?: trim((string) ($field['label'] ?? ''));
+
+        return trim(Str::snake((string) preg_replace('/[^a-zA-Z0-9_]+/', '_', $asal)), '_');
     }
 
     public function systemPlaceholders(): array

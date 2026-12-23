@@ -1,5 +1,5 @@
 @extends('errors.layout')
 
 @section('code', '500')
-@section('heading', 'Terjadi Gangguan Sistem')
-@section('message', 'Permintaan tidak dapat diproses saat ini. Silakan ulangi beberapa saat lagi atau hubungi Administrator Tata Usaha.')
+@section('heading', 'Terjadi Gangguan di Server')
+@section('message', 'Permintaan Anda belum diproses. Coba lagi beberapa saat lagi. Jika masih gagal, hubungi Admin Tata Usaha.')

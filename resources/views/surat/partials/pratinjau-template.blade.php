@@ -14,7 +14,7 @@
                 'bentuk' => \App\Support\BentukNaskah::untuk($jenis),
                 'tanggal' => new \Illuminate\Support\HtmlString('<span x-text="tanggalContoh"></span>'),
                 'ttdSrc' => $instansi->ttdUrl(),
-                'kode' => 'OTOMATIS-SAAT-ACC',
+                'kode' => 'DIBUAT-SAAT-DISETUJUI',
             ])
         </div>
     </template>

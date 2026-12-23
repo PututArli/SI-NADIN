@@ -1,59 +1,73 @@
 @extends('layouts.app')
 
-@section('title', 'Pengaturan Instansi | SI-NADIN')
-@section('section_label', 'Tata Usaha')
-@section('page_title', 'Pengaturan Instansi & Kop Surat')
+@section('title', 'Instansi & Kop Surat | SI-NADIN')
+@section('section_label', 'Kelola')
+@section('page_title', 'Instansi & Kop Surat')
 
 @section('content')
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <form
+            data-jaga-isian="{{ $errors->any() ? 'gagal' : '' }}"
             method="POST"
             action="{{ route('admin.instansi.update') }}"
             enctype="multipart/form-data"
-            class="lg:col-span-7 min-w-0 bg-white border border-neutral-200 rounded-xl p-6 sm:p-7 space-y-7"
+            class="lg:col-span-7 min-w-0 bg-white border border-neutral-200 rounded-xl p-5 sm:p-7 space-y-7"
         >
             @csrf
             @method('PUT')
 
-            <div class="space-y-4">
-                <h2 class="text-sm font-bold text-[#111827]">Identitas Kop Surat</h2>
-
-                <div class="min-w-0">
-                    <label for="nama_instansi" class="field-label">Nama Instansi Utama</label>
-                    <input
-                        id="nama_instansi"
-                        name="nama_instansi"
-                        type="text"
-                        required
-                        value="{{ old('nama_instansi', $instansi->nama_instansi) }}"
-                        class="field-input"
-                    >
+            <section class="space-y-4">
+                <div>
+                    <h2 class="text-base font-bold text-[#111827]">Kop Surat</h2>
+                    <p class="mt-1 text-xs text-[#52525B]">Tulis nama dengan huruf biasa. Huruf kapital di kop dibuat otomatis.</p>
                 </div>
 
                 <div class="min-w-0">
-                    <label for="sub_instansi" class="field-label">Sub Instansi / Unit Dinas</label>
-                    <input
-                        id="sub_instansi"
-                        name="sub_instansi"
-                        type="text"
-                        value="{{ old('sub_instansi', $instansi->sub_instansi) }}"
-                        class="field-input"
-                    >
+                    <label for="nama_instansi" class="field-label">Nama Instansi</label>
+                    <input id="nama_instansi" name="nama_instansi" type="text" required value="{{ old('nama_instansi', $instansi->nama_instansi) }}" @error('nama_instansi') aria-invalid="true" @enderror class="field-input">
+                    <x-galat untuk="nama_instansi" />
                 </div>
 
+                <div class="min-w-0">
+                    <label for="sub_instansi" class="field-label">Nama Kantor (Opsional)</label>
+                    <input id="sub_instansi" name="sub_instansi" type="text" value="{{ old('sub_instansi', $instansi->sub_instansi) }}" @error('sub_instansi') aria-invalid="true" @enderror class="field-input">
+                    <x-galat untuk="sub_instansi" />
+                </div>
+
+                <div class="min-w-0">
+                    <label for="alamat" class="field-label">Alamat</label>
+                    <textarea id="alamat" name="alamat" rows="2" required @error('alamat') aria-invalid="true" @enderror class="field-textarea">{{ old('alamat', $instansi->alamat) }}</textarea>
+                    <x-galat untuk="alamat" />
+                </div>
+
+                <div class="min-w-0">
+                    <label for="kontak" class="field-label">Telepon, Surel, dan Laman (Opsional)</label>
+                    <input id="kontak" name="kontak" type="text" value="{{ old('kontak', $instansi->kontak) }}" @error('kontak') aria-invalid="true" @enderror class="field-input">
+                    <x-galat untuk="kontak" />
+                </div>
+
+                <div class="min-w-0">
+                    <label for="logo" class="field-label">{{ $instansi->logo ? 'Ganti Logo' : 'Logo' }} (Opsional)</label>
+                    <input id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="bantuan-logo" @error('logo') aria-invalid="true" @enderror class="field-file">
+                    <p id="bantuan-logo" class="mt-1.5 text-xs text-[#52525B]">PNG, JPG, atau WEBP, maksimal 2 MB.</p>
+                    <x-galat untuk="logo" />
+                    @if ($instansi->logo)
+                        <label for="hapus_logo" class="field-check">
+                            <input id="hapus_logo" name="hapus_logo" type="checkbox" value="1">
+                            <span>Hapus logo yang terpasang</span>
+                        </label>
+                    @endif
+                </div>
+            </section>
+
+            <section class="pt-6 border-t border-neutral-200 space-y-4">
+                <h2 class="text-base font-bold text-[#111827]">Kertas, Huruf, dan Tempat</h2>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div class="min-w-0">
-                        <label for="kota_instansi" class="field-label">Kota / Tempat Surat</label>
-                        <input
-                            id="kota_instansi"
-                            name="kota_instansi"
-                            type="text"
-                            required
-                            value="{{ old('kota_instansi', $instansi->kota_instansi) }}"
-                            class="field-input"
-                        >
+                        <label for="kota_instansi" class="field-label">Kota Penerbitan Surat</label>
+                        <input id="kota_instansi" name="kota_instansi" type="text" required value="{{ old('kota_instansi', $instansi->kota_instansi) }}" @error('kota_instansi') aria-invalid="true" @enderror class="field-input">
+                        <x-galat untuk="kota_instansi" />
                     </div>
-
                     <div class="min-w-0">
                         <label for="ukuran_kertas" class="field-label">Ukuran Kertas Bawaan</label>
                         <select id="ukuran_kertas" name="ukuran_kertas" class="field-select">
@@ -62,195 +76,118 @@
                         </select>
                     </div>
                 </div>
+                <div class="min-w-0">
+                    <label for="font_dokumen" class="field-label">Huruf Surat</label>
+                    <select id="font_dokumen" name="font_dokumen" class="field-select">
+                        @foreach (['Arial' => 'Arial 12 (sesuai Permenkum 3/2025)', 'Bookman Old Style' => 'Bookman Old Style 12', 'Times New Roman' => 'Times New Roman 12'] as $nilai => $label)
+                            <option value="{{ $nilai }}" @selected(old('font_dokumen', $instansi->font_dokumen ?: 'Arial') === $nilai)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <p class="mt-1.5 text-xs text-[#52525B]">Sumber: <x-tautan-regulasi kunci="permenkum-3-2025" class="inline-block py-1" />, Pasal 94. Surat edaran selalu memakai Bookman Old Style.</p>
+                </div>
+            </section>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div class="min-w-0">
-                        <label for="kode_wilayah" class="field-label">Kode Wilayah / Satuan Kerja</label>
-                        <input
-                            id="kode_wilayah"
-                            name="kode_wilayah"
-                            type="text"
-                            required
-                            value="{{ old('kode_wilayah', $instansi->kode_wilayah ?: 'W.9') }}"
-                            placeholder="Contoh: W.9"
-                            class="field-input font-mono"
-                        >
+            <section class="pt-6 border-t border-neutral-200 space-y-4">
+                <h2 class="text-base font-bold text-[#111827]">Nomor Surat</h2>
+                <div class="min-w-0">
+                    <label for="kode_wilayah" class="field-label">Kode Wilayah</label>
+                    <input id="kode_wilayah" name="kode_wilayah" type="text" required value="{{ old('kode_wilayah', $instansi->kode_wilayah ?: 'W.9') }}" @error('kode_wilayah') aria-invalid="true" @enderror class="field-input font-mono sm:max-w-40">
+                    <p class="mt-1.5 text-xs text-[#52525B]">W.9 adalah kode Lampung. Sumber: <x-tautan-regulasi kunci="permenkumham-5-2022" class="inline-block py-1" />, Lampiran halaman 10.</p>
+                    <x-galat untuk="kode_wilayah" />
+                </div>
+                <div class="min-w-0">
+                    <label for="format_nomor_default" class="field-label">Pola Nomor</label>
+                    <input id="format_nomor_default" name="format_nomor_default" type="text" required value="{{ old('format_nomor_default', $instansi->format_nomor_default) }}" aria-describedby="bantuan-pola" @error('format_nomor_default') aria-invalid="true" @enderror class="field-input font-mono">
+                    <x-galat untuk="format_nomor_default" />
+                    <div id="bantuan-pola" class="mt-1.5 text-xs text-[#52525B] leading-relaxed">
+                        <p>Bagian yang bisa dipakai:
+                            @foreach (['kode_wilayah', 'kode_surat', 'nomor_urut', 'bulan_romawi', 'bulan_angka', 'tahun'] as $bagian)
+                                <code class="bg-neutral-100 px-1 py-0.5 rounded">{{ '{{' . $bagian . '}' . '}' }}</code>
+                            @endforeach
+                        </p>
+                        <p class="mt-1">Pola bawaan menghasilkan nomor seperti <strong class="font-mono text-[#111827]">W.9-UM.01.01-1</strong>. Sumber: <x-tautan-regulasi kunci="permenkum-3-2025" class="inline-block py-1" />, Pasal 81 sampai 83.</p>
                     </div>
-
-                    <div class="min-w-0">
-                        <label for="font_dokumen" class="field-label">Jenis Huruf Naskah Dinas</label>
-                        <select id="font_dokumen" name="font_dokumen" class="field-select">
-                            <option value="Arial" @selected(old('font_dokumen', $instansi->font_dokumen ?: 'Arial') === 'Arial')>Arial 12pt (Standar Korespondensi Permenkum 3/2025)</option>
-                            <option value="Bookman Old Style" @selected(old('font_dokumen', $instansi->font_dokumen) === 'Bookman Old Style')>Bookman Old Style 12pt</option>
-                            <option value="Times New Roman" @selected(old('font_dokumen', $instansi->font_dokumen) === 'Times New Roman')>Times New Roman 12pt</option>
-                        </select>
-                        <p class="mt-1.5 text-xs text-[#52525B]">Sumber: <x-tautan-regulasi kunci="permenkum-3-2025" class="inline-block py-1" />, Pasal 94. Surat edaran selalu memakai Bookman Old Style.</p>
-                    </div>
                 </div>
+            </section>
 
+            <section class="pt-6 border-t border-neutral-200 space-y-4">
+                <h2 class="text-base font-bold text-[#111827]">Pejabat Penandatangan</h2>
                 <div class="min-w-0">
-                    <label for="alamat" class="field-label">Alamat Lengkap</label>
-                    <textarea id="alamat" name="alamat" rows="2" required class="field-textarea">{{ old('alamat', $instansi->alamat) }}</textarea>
-                </div>
-
-                <div class="min-w-0">
-                    <label for="kontak" class="field-label">Kontak (Telepon, Surel, Laman)</label>
-                    <input
-                        id="kontak"
-                        name="kontak"
-                        type="text"
-                        value="{{ old('kontak', $instansi->kontak) }}"
-                        class="field-input"
-                    >
-                </div>
-
-                <div class="min-w-0">
-                    <label for="logo" class="field-label">Logo Instansi (PNG, JPG, WEBP, maks. 2 MB)</label>
-                    <input
-                        id="logo"
-                        name="logo"
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        class="block w-full text-sm text-[#52525B] file:mr-3 file:min-h-[38px] file:rounded-md file:border file:border-neutral-300 file:bg-white file:px-3.5 file:py-1.5 file:text-xs file:font-semibold file:text-[#111827] hover:file:bg-neutral-100"
-                    >
-                    @if ($instansi->logo)
-                        <label for="hapus_logo" class="mt-2.5 inline-flex items-center gap-2 text-xs text-[#B91C1C]">
-                            <input id="hapus_logo" name="hapus_logo" type="checkbox" value="1" class="w-4 h-4 rounded border-[#8B929E]">
-                            <span>Hapus logo yang terpasang</span>
-                        </label>
-                    @endif
-                </div>
-            </div>
-
-            <div class="pt-6 border-t border-neutral-200 space-y-2.5">
-                <h2 class="text-sm font-bold text-[#111827]">Pola Penomoran Surat Otomatis</h2>
-                <div class="min-w-0">
-                    <label for="format_nomor_default" class="field-label">Format Nomor Surat</label>
-                    <input
-                        id="format_nomor_default"
-                        name="format_nomor_default"
-                        type="text"
-                        required
-                        value="{{ old('format_nomor_default', $instansi->format_nomor_default) }}"
-                        class="field-input font-mono"
-                    >
-                    <p class="mt-1.5 text-xs text-[#52525B]">
-                        Variabel: <code class="bg-neutral-100 px-1 py-0.5 rounded">@{{kode_wilayah}}</code>,
-                        <code class="bg-neutral-100 px-1 py-0.5 rounded">@{{kode_surat}}</code>,
-                        <code class="bg-neutral-100 px-1 py-0.5 rounded">@{{nomor_urut}}</code>,
-                        <code class="bg-neutral-100 px-1 py-0.5 rounded">@{{bulan_romawi}}</code>,
-                        <code class="bg-neutral-100 px-1 py-0.5 rounded">@{{bulan_angka}}</code>,
-                        <code class="bg-neutral-100 px-1 py-0.5 rounded">@{{tahun}}</code>.
-                        Contoh Kanwil Lampung: <strong>W.9-UM.01.01-1</strong>. Sumber: <x-tautan-regulasi kunci="permenkum-3-2025" />, Pasal 81 sampai 83; kode wilayah: <x-tautan-regulasi kunci="permenkumham-5-2022" />, Lampiran halaman 10.
-                    </p>
-                </div>
-            </div>
-
-            <div class="pt-6 border-t border-neutral-200 space-y-4">
-                <h2 class="text-sm font-bold text-[#111827]">Pejabat Penandatangan Utama</h2>
-                <div class="min-w-0">
-                    <label for="nama_penandatangan" class="field-label">Nama Pejabat Penandatangan (tanpa gelar)</label>
-                    <input
-                        id="nama_penandatangan"
-                        name="nama_penandatangan"
-                        type="text"
-                        required
-                        value="{{ old('nama_penandatangan', $instansi->nama_penandatangan) }}"
-                        class="field-input"
-                    >
+                    <label for="nama_penandatangan" class="field-label">Nama Pejabat</label>
+                    <input id="nama_penandatangan" name="nama_penandatangan" type="text" required value="{{ old('nama_penandatangan', $instansi->nama_penandatangan) }}" aria-describedby="bantuan-pejabat" @error('nama_penandatangan') aria-invalid="true" @enderror class="field-input">
+                    <p id="bantuan-pejabat" class="mt-1.5 text-xs text-[#52525B]">Tanpa gelar, dengan huruf biasa.</p>
+                    <x-galat untuk="nama_penandatangan" />
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div class="min-w-0">
-                        <label for="nip_penandatangan" class="field-label">NIP Penandatangan</label>
-                        <input
-                            id="nip_penandatangan"
-                            name="nip_penandatangan"
-                            type="text"
-                            value="{{ old('nip_penandatangan', $instansi->nip_penandatangan) }}"
-                            class="field-input"
-                        >
+                        <label for="jabatan_penandatangan" class="field-label">Jabatan</label>
+                        <input id="jabatan_penandatangan" name="jabatan_penandatangan" type="text" required value="{{ old('jabatan_penandatangan', $instansi->jabatan_penandatangan) }}" @error('jabatan_penandatangan') aria-invalid="true" @enderror class="field-input">
+                        <x-galat untuk="jabatan_penandatangan" />
                     </div>
                     <div class="min-w-0">
-                        <label for="jabatan_penandatangan" class="field-label">Jabatan Penandatangan</label>
-                        <input
-                            id="jabatan_penandatangan"
-                            name="jabatan_penandatangan"
-                            type="text"
-                            required
-                            value="{{ old('jabatan_penandatangan', $instansi->jabatan_penandatangan) }}"
-                            class="field-input"
-                        >
+                        <label for="nip_penandatangan" class="field-label">NIP (Opsional)</label>
+                        <input id="nip_penandatangan" name="nip_penandatangan" type="text" value="{{ old('nip_penandatangan', $instansi->nip_penandatangan) }}" @error('nip_penandatangan') aria-invalid="true" @enderror class="field-input">
+                        <x-galat untuk="nip_penandatangan" />
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <div class="pt-6 border-t border-neutral-200 space-y-4">
-                <h2 class="text-sm font-bold text-[#111827]">Alur Persetujuan &amp; Mode Tanda Tangan</h2>
+            <section class="pt-6 border-t border-neutral-200 space-y-4">
+                <h2 class="text-base font-bold text-[#111827]">Persetujuan dan Tanda Tangan</h2>
 
                 <div>
-                    <label for="wajib_persetujuan_admin" class="inline-flex items-start gap-2.5 text-sm text-[#111827]">
-                        <input
-                            id="wajib_persetujuan_admin"
-                            name="wajib_persetujuan_admin"
-                            type="checkbox"
-                            value="1"
-                            @checked(old('wajib_persetujuan_admin', $instansi->wajib_persetujuan_admin))
-                            class="w-4 h-4 mt-0.5 rounded border-[#8B929E]"
-                        >
-                        <span>
-                            <strong>Wajib persetujuan Admin Tata Usaha sebelum surat keluar</strong>
-                            <span class="block text-xs text-[#52525B] mt-0.5">Surat dari pegawai masuk antrean persetujuan; cetak dan unduh hanya terbuka setelah disetujui Admin.</span>
-                        </span>
+                    <input type="hidden" name="wajib_persetujuan_admin" value="0">
+                    <label for="wajib_persetujuan_admin" class="field-check">
+                        <input id="wajib_persetujuan_admin" name="wajib_persetujuan_admin" type="checkbox" value="1" aria-describedby="bantuan-persetujuan" @checked(old('wajib_persetujuan_admin', $instansi->wajib_persetujuan_admin))>
+                        <span>Surat pegawai harus disetujui Admin TU</span>
                     </label>
+                    <p id="bantuan-persetujuan" class="mt-1 text-xs text-[#52525B]">Jika dimatikan, surat pegawai langsung terbit dan bernomor.</p>
                 </div>
 
                 <div class="min-w-0">
-                    <label for="mode_ttd" class="field-label">Mode Tanda Tangan saat Surat Disetujui</label>
+                    <label for="mode_ttd" class="field-label">Tanda Tangan di Surat Terbit</label>
                     <select id="mode_ttd" name="mode_ttd" class="field-select">
-                        <option value="manual" @selected(old('mode_ttd', $instansi->mode_ttd ?: 'manual') === 'manual')>Ruang Kosong Tanda Tangan Basah (Manual)</option>
-                        <option value="gambar" @selected(old('mode_ttd', $instansi->mode_ttd) === 'gambar')>Gambar Tanda Tangan / Stempel otomatis (PNG transparan)</option>
-                        <option value="elektronik" @selected(old('mode_ttd', $instansi->mode_ttd) === 'elektronik')>Kode Verifikasi Internal (bukan TTE tersertifikasi)</option>
+                        @foreach (['manual' => 'Ruang kosong untuk tanda tangan basah', 'gambar' => 'Gambar tanda tangan atau stempel', 'elektronik' => 'Kode verifikasi internal (bukan TTE tersertifikasi)'] as $nilai => $label)
+                            <option value="{{ $nilai }}" @selected(old('mode_ttd', $instansi->mode_ttd ?: 'manual') === $nilai)>{{ $label }}</option>
+                        @endforeach
                     </select>
+                    <p class="mt-1.5 text-xs text-[#52525B]">Penerima bisa memeriksa kodenya di <a href="{{ route('verifikasi') }}" target="_blank" rel="noopener" class="tautan-aksi text-xs">halaman verifikasi</a>.</p>
+                    <x-galat untuk="mode_ttd" />
                 </div>
 
                 <div class="min-w-0">
-                    <label for="gambar_ttd" class="field-label">Unggah Gambar Tanda Tangan / Stempel Pejabat (Opsional, PNG transparan disarankan)</label>
-                    <input
-                        id="gambar_ttd"
-                        name="gambar_ttd"
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        class="block w-full text-sm text-[#52525B] file:mr-3 file:min-h-[38px] file:rounded-md file:border file:border-neutral-300 file:bg-white file:px-3.5 file:py-1.5 file:text-xs file:font-semibold file:text-[#111827] hover:file:bg-neutral-100"
-                    >
+                    <label for="gambar_ttd" class="field-label">{{ $instansi->gambar_ttd ? 'Ganti Gambar Tanda Tangan' : 'Gambar Tanda Tangan' }} (Opsional)</label>
+                    <input id="gambar_ttd" name="gambar_ttd" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="bantuan-ttd" @error('gambar_ttd') aria-invalid="true" @enderror class="field-file">
+                    <p id="bantuan-ttd" class="mt-1.5 text-xs text-[#52525B]">Maksimal 2 MB. PNG dengan latar transparan memberi hasil paling rapi.</p>
+                    <x-galat untuk="gambar_ttd" />
                     @if ($instansi->gambar_ttd)
-                        <label for="hapus_ttd" class="mt-2.5 inline-flex items-center gap-2 text-xs text-[#B91C1C]">
-                            <input id="hapus_ttd" name="hapus_ttd" type="checkbox" value="1" class="w-4 h-4 rounded border-[#8B929E]">
-                            <span>Hapus gambar tanda tangan yang terpasang</span>
+                        <label for="hapus_ttd" class="field-check">
+                            <input id="hapus_ttd" name="hapus_ttd" type="checkbox" value="1">
+                            <span>Hapus gambar yang terpasang</span>
                         </label>
                     @endif
                 </div>
-            </div>
+            </section>
 
             <div class="pt-4 border-t border-neutral-200 flex justify-end">
                 <button type="submit" class="btn-primary">Simpan Pengaturan</button>
             </div>
         </form>
 
-        <aside class="lg:col-span-5 min-w-0 lg:sticky lg:top-24 space-y-3">
-            <h2 class="text-sm font-bold text-[#111827] px-1">Pratinjau Kop Surat</h2>
-            <div class="keep-paper bg-white text-[#111827] border border-neutral-200 rounded-xl p-6" style="font-family: {{ $instansi->cssFontFamily() }};">
-                @include('surat.partials.kop', ['bentuk' => \App\Support\BentukNaskah::untuk('umum'), 'logoSrc' => $instansi->logoUrl()])
-            </div>
-            <p class="text-xs text-[#52525B] px-1">
-                Unggah logo instansi melalui formulir di sebelah kiri untuk mengganti placeholder LOGO pada cetakan PDF dan DOCX.
-            </p>
-
-            <div class="pt-3 space-y-2">
-                <h2 class="text-sm font-bold text-[#111827] px-1">Pratinjau Blok Tanda Tangan</h2>
-                <div class="keep-paper bg-white text-[#111827] border border-neutral-200 rounded-xl p-6 text-sm" style="font-family: {{ $instansi->cssFontFamily() }};">
-                    @include('surat.partials.tanda-tangan', ['bentuk' => \App\Support\BentukNaskah::untuk('umum'), 'tanggal' => now()->translatedFormat('j F Y'), 'ttdSrc' => $instansi->ttdUrl(), 'kode' => 'CONTOH-VERIFIKASI'])
+        <div class="lg:col-span-5 min-w-0 lg:sticky lg:top-24 space-y-5">
+            <section class="space-y-2">
+                <h2 class="text-sm font-bold text-[#111827] px-1">Kop yang Tersimpan</h2>
+                <div class="keep-paper bg-white text-[#111827] border border-neutral-200 rounded-xl p-5 sm:p-6" style="font-family: {{ $instansi->cssFontFamily() }};">
+                    @include('surat.partials.kop', ['bentuk' => \App\Support\BentukNaskah::untuk('umum'), 'logoSrc' => $instansi->logoUrl()])
                 </div>
-            </div>
-        </aside>
+            </section>
+            <section class="space-y-2">
+                <h2 class="text-sm font-bold text-[#111827] px-1">Tanda Tangan yang Tersimpan</h2>
+                <div class="keep-paper bg-white text-[#111827] border border-neutral-200 rounded-xl p-5 sm:p-6 text-sm" style="font-family: {{ $instansi->cssFontFamily() }};">
+                    @include('surat.partials.tanda-tangan', ['bentuk' => \App\Support\BentukNaskah::untuk('umum'), 'tanggal' => now()->translatedFormat('j F Y'), 'ttdSrc' => $instansi->ttdUrl(), 'kode' => 'CONTOH'])
+                </div>
+            </section>
+            <p class="text-xs text-[#52525B] px-1">Contoh ini berubah setelah pengaturan disimpan. Surat yang sudah terbit tidak ikut berubah.</p>
+        </div>
     </div>
 @endsection

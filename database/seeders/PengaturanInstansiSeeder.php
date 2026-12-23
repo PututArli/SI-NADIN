@@ -12,8 +12,8 @@ class PengaturanInstansiSeeder extends Seeder
         PengaturanInstansi::query()->updateOrCreate(
             ['id' => 1],
             [
-                'nama_instansi' => 'KEMENTERIAN HUKUM REPUBLIK INDONESIA',
-                'sub_instansi' => 'KANTOR WILAYAH LAMPUNG',
+                'nama_instansi' => 'Kementerian Hukum Republik Indonesia',
+                'sub_instansi' => 'Kantor Wilayah Lampung',
                 'alamat' => 'Jl. R.W. Monginsidi No. 184, Teluk Betung Utara, Bandar Lampung 35215',
                 'kontak' => 'Telepon (0721) 474813 | Laman: lampung.kemenkum.go.id',
                 'kota_instansi' => 'Bandar Lampung',

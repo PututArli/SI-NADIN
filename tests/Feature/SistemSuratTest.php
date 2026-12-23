@@ -29,8 +29,8 @@ class SistemSuratTest extends TestCase
         $this->assertSame(29, TemplateSurat::query()->where('status_aktif', true)->count());
         $this->assertDatabaseHas('template_surat', ['nama_template' => 'Instruksi Kepala Kantor Wilayah', 'kode_surat' => 'OT.04', 'status_aktif' => false]);
         $this->assertDatabaseHas('pengaturan_instansi', [
-            'nama_instansi' => 'KEMENTERIAN HUKUM REPUBLIK INDONESIA',
-            'sub_instansi' => 'KANTOR WILAYAH LAMPUNG',
+            'nama_instansi' => 'Kementerian Hukum Republik Indonesia',
+            'sub_instansi' => 'Kantor Wilayah Lampung',
             'kode_wilayah' => 'W.9',
             'font_dokumen' => 'Arial',
             'mode_ttd' => 'manual',
@@ -55,7 +55,7 @@ class SistemSuratTest extends TestCase
 
         $this->actingAs($adminUser)->get('/admin/pegawai')->assertOk();
         $this->actingAs($adminUser)->get('/admin/template')->assertOk();
-        $this->actingAs($adminUser)->get('/admin/template/1/edit')->assertOk()->assertSee('Pratinjau Langsung');
+        $this->actingAs($adminUser)->get(route('admin.template.edit', TemplateSurat::query()->firstOrFail()))->assertOk()->assertSee('Kolom Isian');
         $this->actingAs($adminUser)->get('/admin/instansi')->assertOk();
     }
 
@@ -358,7 +358,7 @@ class SistemSuratTest extends TestCase
         $pending = RiwayatSurat::query()->firstOrFail();
 
         $this->actingAs($adminUser)->post(route('admin.persetujuan.reject', $pending), [
-            'catatan_persetujuan' => 'Lengkapi nomor surat dasar penugasan.',
+            'alasan_penolakan' => 'Lengkapi nomor surat dasar penugasan.',
         ])->assertRedirect(route('arsip.show', $pending));
 
         $pending->refresh();
@@ -412,7 +412,7 @@ class SistemSuratTest extends TestCase
             ->assertOk()
             ->assertHeader('X-Navigasi', '1')
             ->assertExactJson(['tujuan' => $formulir]);
-        $this->get($formulir)->assertSee('Periksa kembali isian formulir berikut:');
+        $this->get($formulir)->assertSee('Belum tersimpan. Perbaiki dulu:');
 
         $this->post(route('logout'), [], ['X-Navigasi' => '1', 'Accept' => 'text/html'])
             ->assertExactJson(['tujuan' => route('login')]);

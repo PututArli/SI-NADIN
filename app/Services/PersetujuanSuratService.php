@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\RiwayatSurat;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PersetujuanSuratService
 {
@@ -21,59 +22,49 @@ class PersetujuanSuratService
         ?string $manualNomorSurat = null,
         ?string $catatan = null
     ): RiwayatSurat {
-        $riwayat->loadMissing(['template']);
-        $instansi = $this->instansiService->get();
+        return DB::transaction(function () use ($riwayat, $approver, $manualNomorSurat, $catatan) {
+            $this->nomorSuratService->kunciPenomoran();
+            $surat = $this->ambilYangMenunggu($riwayat);
+            $instansi = $this->instansiService->get();
+            $template = $surat->template;
+            $nomor = $this->nomorSuratService->tentukan($template, $instansi, $surat->tanggal_surat, $manualNomorSurat);
 
-        return DB::transaction(function () use ($riwayat, $approver, $instansi, $manualNomorSurat, $catatan) {
-            $nomorUrut = $riwayat->nomor_urut;
-            $nomorSurat = $riwayat->nomor_surat;
-            $kodeSurat = $riwayat->kode_surat;
-
-            if ($riwayat->isPending() || $nomorUrut === 0 || str_starts_with($nomorSurat, 'DRAFT-') || str_starts_with($nomorSurat, 'PENGAJUAN-')) {
-                $generated = $this->nomorSuratService->generatePreview($riwayat->template, $instansi, $riwayat->tanggal_surat);
-                $nomorUrut = $generated['nomor_urut'];
-                $nomorSurat = $generated['nomor_surat'];
+            $surat->update([
+                'nomor_surat' => $nomor['nomor_surat'],
+                'nomor_urut' => $nomor['nomor_urut'],
                 // Kode template bisa diganti Admin setelah surat diajukan; samakan agar urutan nomor tidak ganda.
-                $kodeSurat = strtoupper($riwayat->template->kode_surat);
-            }
-
-            if ($manualNomorSurat !== null && trim($manualNomorSurat) !== '') {
-                $nomorSurat = trim($manualNomorSurat);
-            }
-
-            $bodyHtml = $this->generatorService->renderBodyHtml(
-                $riwayat->template,
-                $instansi,
-                is_array($riwayat->data_input_json) ? $riwayat->data_input_json : [],
-                $nomorSurat,
-                $riwayat->tanggal_surat
-            );
-
-            $riwayat->update([
-                'nomor_surat' => $nomorSurat,
-                'nomor_urut' => $nomorUrut,
-                'kode_surat' => $kodeSurat,
-                'hasil_html' => $bodyHtml,
+                'kode_surat' => strtoupper($template->kode_surat),
+                'hasil_html' => $this->generatorService->renderBodyHtml(
+                    $template,
+                    $instansi,
+                    is_array($surat->data_input_json) ? $surat->data_input_json : [],
+                    $nomor['nomor_surat'],
+                    $surat->tanggal_surat
+                ),
+                'pengaturan_terbit_json' => $this->generatorService->bekukanPengaturan($instansi, $template),
                 'status_surat' => RiwayatSurat::STATUS_DISETUJUI,
                 'disetujui_oleh' => $approver->id,
                 'disetujui_pada' => now(),
                 'catatan_persetujuan' => $catatan !== null && trim($catatan) !== '' ? trim($catatan) : null,
             ]);
 
-            return $riwayat->fresh(['template', 'user', 'pegawai', 'penyetuju']);
+            return $surat->fresh(['template', 'user', 'pegawai', 'penyetuju']);
         });
     }
 
     public function reject(RiwayatSurat $riwayat, User $approver, string $catatan): RiwayatSurat
     {
-        $riwayat->update([
-            'status_surat' => RiwayatSurat::STATUS_DITOLAK,
-            'disetujui_oleh' => $approver->id,
-            'disetujui_pada' => now(),
-            'catatan_persetujuan' => trim($catatan),
-        ]);
+        return DB::transaction(function () use ($riwayat, $approver, $catatan) {
+            $surat = $this->ambilYangMenunggu($riwayat);
+            $surat->update([
+                'status_surat' => RiwayatSurat::STATUS_DITOLAK,
+                'disetujui_oleh' => $approver->id,
+                'disetujui_pada' => now(),
+                'catatan_persetujuan' => trim($catatan),
+            ]);
 
-        return $riwayat->fresh(['template', 'user', 'pegawai', 'penyetuju']);
+            return $surat->fresh(['template', 'user', 'pegawai', 'penyetuju']);
+        });
     }
 
     public function canExportOrPrint(RiwayatSurat $riwayat): bool
@@ -86,5 +77,19 @@ class PersetujuanSuratService
         return RiwayatSurat::query()
             ->where('status_surat', RiwayatSurat::STATUS_MENUNGGU)
             ->count();
+    }
+
+    /** Status dibaca ulang setelah dikunci, karena Admin lain bisa memproses surat yang sama dari halaman lain. */
+    private function ambilYangMenunggu(RiwayatSurat $riwayat): RiwayatSurat
+    {
+        $surat = RiwayatSurat::query()->with('template')->lockForUpdate()->findOrFail($riwayat->id);
+
+        if (! $surat->isPending()) {
+            throw ValidationException::withMessages([
+                'status_surat' => 'Surat ini sudah diproses sebelumnya. Statusnya sekarang: ' . $surat->statusLabel() . '.',
+            ]);
+        }
+
+        return $surat;
     }
 }

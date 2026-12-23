@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\RiwayatSurat;
+use App\Services\KabarSuratService;
 use App\Services\PersetujuanSuratService;
 use App\Services\Security\SecurityAuditService;
 use Illuminate\Http\RedirectResponse;
@@ -13,16 +14,15 @@ class PersetujuanController extends Controller
 {
     public function __construct(
         private readonly PersetujuanSuratService $persetujuanService,
+        private readonly KabarSuratService $kabarService,
         private readonly SecurityAuditService $auditService
     ) {
     }
 
     public function approve(Request $request, RiwayatSurat $riwayat): RedirectResponse
     {
-        if ($riwayat->isApproved()) {
-            return redirect()
-                ->route('arsip.show', $riwayat)
-                ->with('error', 'Surat yang sudah disetujui dan diterbitkan tidak dapat diubah ulang.');
+        if (! $riwayat->isPending()) {
+            return $this->sudahDiproses($riwayat);
         }
 
         $validated = $request->validate([
@@ -36,44 +36,42 @@ class PersetujuanController extends Controller
             $validated['nomor_surat_manual'] ?? null,
             $validated['catatan_persetujuan'] ?? null
         );
-
-        $this->auditService->record('surat_approved', $request, [
-            'riwayat_id' => $approved->id,
-            'nomor_surat' => $approved->nomor_surat,
-        ]);
+        $this->kabarService->keputusan($approved);
+        $this->auditService->record('surat_approved', $request, ['riwayat_id' => $approved->id, 'objek' => $approved->nomor_surat]);
 
         return redirect()
             ->route('arsip.show', $approved)
-            ->with('status', 'Surat disetujui dan resmi diterbitkan dengan nomor ' . $approved->nomor_surat . '.');
+            ->with('status', 'Surat terbit dengan nomor ' . $approved->nomor_surat . '.');
     }
 
     public function reject(Request $request, RiwayatSurat $riwayat): RedirectResponse
     {
-        if ($riwayat->isApproved()) {
-            return redirect()
-                ->route('arsip.show', $riwayat)
-                ->with('error', 'Surat yang sudah disetujui dan diterbitkan tidak dapat ditolak.');
+        if (! $riwayat->isPending()) {
+            return $this->sudahDiproses($riwayat);
         }
 
         $validated = $request->validate([
-            'catatan_persetujuan' => ['required', 'string', 'max:1000'],
+            'alasan_penolakan' => ['required', 'string', 'max:1000'],
         ], [
-            'catatan_persetujuan.required' => 'Alasan penolakan wajib diisi agar pegawai dapat memperbaiki pengajuan.',
-        ]);
+            'alasan_penolakan.required' => 'Tulis alasan penolakan supaya pegawai tahu apa yang harus diperbaiki.',
+        ], ['alasan_penolakan' => 'alasan penolakan']);
 
-        $rejected = $this->persetujuanService->reject(
-            $riwayat,
-            $request->user(),
-            $validated['catatan_persetujuan']
-        );
-
+        $rejected = $this->persetujuanService->reject($riwayat, $request->user(), $validated['alasan_penolakan']);
+        $this->kabarService->keputusan($rejected);
         $this->auditService->record('surat_rejected', $request, [
             'riwayat_id' => $rejected->id,
-            'catatan' => $rejected->catatan_persetujuan,
+            'objek' => $rejected->nomor_surat . ': ' . $rejected->catatan_persetujuan,
         ]);
 
         return redirect()
             ->route('arsip.show', $rejected)
-            ->with('status', 'Pengajuan surat ditolak dan catatan perbaikan telah disimpan.');
+            ->with('status', 'Pengajuan ditolak. ' . $rejected->user->name . ' mendapat notifikasi berisi alasannya.');
+    }
+
+    private function sudahDiproses(RiwayatSurat $riwayat): RedirectResponse
+    {
+        return redirect()
+            ->route('arsip.show', $riwayat)
+            ->with('error', 'Surat ini sudah diproses sebelumnya. Statusnya sekarang: ' . $riwayat->statusLabel() . '.');
     }
 }

@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class TemplateSurat extends Model
 {
+    /** Kolom yang menentukan bentuk cetak dan dibekukan saat surat terbit. */
+    public const KOLOM_NASKAH = ['jenis_naskah', 'tampilkan_kop', 'tampilkan_ttd'];
+
     protected $table = 'template_surat';
 
     protected $fillable = [
