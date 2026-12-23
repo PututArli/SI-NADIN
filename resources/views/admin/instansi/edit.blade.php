@@ -102,7 +102,7 @@
                     <div id="bantuan-pola" class="mt-1.5 text-xs text-[#52525B] leading-relaxed">
                         <p>Bagian yang bisa dipakai:
                             @foreach (['kode_wilayah', 'kode_surat', 'nomor_urut', 'bulan_romawi', 'bulan_angka', 'tahun'] as $bagian)
-                                <code class="bg-neutral-100 px-1 py-0.5 rounded">{{ '{{' . $bagian . '}' . '}' }}</code>
+                                <code class="bg-neutral-100 px-1 py-0.5 rounded">&#123;&#123;{{ $bagian }}&#125;&#125;</code>
                             @endforeach
                         </p>
                         <p class="mt-1">Pola bawaan menghasilkan nomor seperti <strong class="font-mono text-[#111827]">W.9-UM.01.01-1</strong>. Sumber: <x-tautan-regulasi kunci="permenkum-3-2025" class="inline-block py-1" />, Pasal 81 sampai 83.</p>
